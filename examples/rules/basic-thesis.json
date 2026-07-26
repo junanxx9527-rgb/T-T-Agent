@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.0",
+  "id": "basic-thesis",
+  "name": "基础理工科论文示例",
+  "version": "1.0.0",
+  "source": {
+    "type": "example",
+    "status": "demo_only",
+    "note": "该规则包仅用于演示，不代表任何学校或期刊的正式要求。"
+  },
+  "page": {
+    "width_cm": 21.0,
+    "height_cm": 29.7,
+    "top_cm": 2.54,
+    "bottom_cm": 2.54,
+    "left_cm": 3.0,
+    "right_cm": 2.5
+  },
+  "paragraphs": [
+    {
+      "id": "title",
+      "label": "论文标题",
+      "selector": {
+        "style_names": ["Title"]
+      },
+      "font_ascii": "Times New Roman",
+      "font_east_asia": "黑体",
+      "font_size_pt": 18.0,
+      "font_color_hex": "000000",
+      "bold": true,
+      "italic": false,
+      "alignment": "center",
+      "line_spacing": 1.0,
+      "space_before_pt": 0.0,
+      "space_after_pt": 12.0,
+      "first_line_indent_chars": 0.0,
+      "paragraph_borders": false
+    },
+    {
+      "id": "heading-1",
+      "label": "一级标题",
+      "selector": {
+        "style_names": ["Heading 1", "标题 1"]
+      },
+      "font_ascii": "Times New Roman",
+      "font_east_asia": "黑体",
+      "font_size_pt": 16.0,
+      "font_color_hex": "000000",
+      "bold": true,
+      "italic": false,
+      "alignment": "left",
+      "line_spacing": 1.5,
+      "space_before_pt": 12.0,
+      "space_after_pt": 6.0,
+      "first_line_indent_chars": 0.0,
+      "paragraph_borders": false
+    },
+    {
+      "id": "body",
+      "label": "正文",
+      "selector": {
+        "style_names": ["Normal", "正文"]
+      },
+      "font_ascii": "Times New Roman",
+      "font_east_asia": "宋体",
+      "font_size_pt": 12.0,
+      "font_color_hex": "000000",
+      "bold": false,
+      "italic": false,
+      "alignment": "justify",
+      "line_spacing": 1.5,
+      "space_before_pt": 0.0,
+      "space_after_pt": 0.0,
+      "first_line_indent_chars": 2.0,
+      "paragraph_borders": false
+    }
+  ],
+  "structures": [
+    {
+      "id": "figure-captions",
+      "label": "图题",
+      "kind": "figure_caption",
+      "position": "below",
+      "numbering": "continuous_arabic",
+      "start_at": 1,
+      "severity": "error"
+    },
+    {
+      "id": "table-captions",
+      "label": "表题",
+      "kind": "table_caption",
+      "position": "above",
+      "numbering": "continuous_arabic",
+      "start_at": 1,
+      "severity": "error"
+    },
+    {
+      "id": "equation-numbers",
+      "label": "公式编号",
+      "kind": "equation_number",
+      "position": "right",
+      "numbering": "continuous_arabic",
+      "start_at": 1,
+      "severity": "error"
+    }
+  ],
+  "characters": [
+    {
+      "id": "repeated-spaces",
+      "label": "存在连续空格",
+      "kind": "repeated_spaces",
+      "severity": "warning"
+    },
+    {
+      "id": "space-before-cn-punctuation",
+      "label": "中文标点前存在空格",
+      "kind": "space_before_chinese_punctuation",
+      "severity": "warning"
+    }
+  ]
+}

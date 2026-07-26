@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "id": "private-journal-holdout-v1",
+  "name": "私有真实期刊留出集 v1",
+  "corpus_class": "independent_holdout",
+  "claim_boundary": "仅代表清单中未参与开发的真实文档与对应官方规则。",
+  "cases": [
+    {
+      "id": "journal-sample-001",
+      "label": "真实样本 001",
+      "source": "private-corpus/journal-sample-001.docx",
+      "rules": "private-corpus/journal-sample-001.rules.json",
+      "categories": ["page", "typography", "paragraph"],
+      "content_policy": "preserve",
+      "expected_issue_codes": {
+        "page.width_cm": 1
+      },
+      "expected_categories": {
+        "page": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "id": "ieee-tqe-v4-partial",
+  "name": "IEEE TQE v4 官方模板已支持规则",
+  "version": "4.0.0-partial.1",
+  "source": {
+    "type": "catalog_template",
+    "status": "verified_partial",
+    "catalog_template_id": "ieee-tqe-v4",
+    "publisher": "IEEE",
+    "publication": "IEEE Transactions on Quantum Engineering",
+    "reviewed_on": "2026-07-15",
+    "note": "仅执行当前引擎可确定验证的题注与公式编号规则；双栏、标题作者区、摘要内容和参考文献要求保持原样并提示人工核对。",
+    "official_sources": [
+      "https://journals.ieeeauthorcenter.ieee.org/create-your-ieee-journal-article/authoring-tools-and-templates/tools-for-ieee-authors/ieee-article-templates/",
+      "https://journals.ieeeauthorcenter.ieee.org/wp-content/uploads/sites/7/TQE_Template_v4.pdf"
+    ]
+  },
+  "structures": [
+    {
+      "id": "ieee-tqe-figures",
+      "label": "IEEE TQE figure captions",
+      "kind": "figure_caption",
+      "position": "below",
+      "numbering": "continuous_arabic",
+      "start_at": 1,
+      "severity": "error"
+    },
+    {
+      "id": "ieee-tqe-tables",
+      "label": "IEEE TQE table captions",
+      "kind": "table_caption",
+      "position": "above",
+      "numbering": "continuous_roman_upper",
+      "start_at": 1,
+      "severity": "error"
+    },
+    {
+      "id": "ieee-tqe-equations",
+      "label": "IEEE TQE equation numbers",
+      "kind": "equation_number",
+      "position": "right",
+      "numbering": "continuous_arabic",
+      "start_at": 1,
+      "severity": "error"
+    }
+  ]
+}

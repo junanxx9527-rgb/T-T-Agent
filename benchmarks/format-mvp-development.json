@@ -1,0 +1,222 @@
+{
+  "schema_version": "1.0",
+  "id": "format-mvp-development",
+  "name": "T-T Agent 格式 MVP 开发回归基准",
+  "corpus_class": "development_fixture",
+  "claim_boundary": "由项目内确定性演示构成，只用于工程回归，不用于声明跨学校或跨期刊泛化准确率。",
+  "cases": [
+    {
+      "id": "ieee-tqe-structure",
+      "label": "IEEE TQE 图表公式编号",
+      "builder": "examples.create_ieee_tqe_structure_demo",
+      "categories": ["structure", "equation_layout"],
+      "allow_structure_changes": true,
+      "allow_equation_layout_changes": true,
+      "content_policy": "authorized_structure",
+      "required_final_text": [
+        "FIGURE 1. Quantum response sample",
+        "TABLE I. Measurement summary",
+        "(1)"
+      ],
+      "forbidden_final_text": ["FIGURE 3.", "TABLE IV.", "(7)"],
+      "expected_issue_codes": {
+        "equation_layout.center_right": 1,
+        "structure.equation_number.numbering": 1,
+        "structure.figure_caption.numbering": 1,
+        "structure.table_caption.numbering": 1
+      },
+      "expected_categories": {
+        "equation_layout": 1,
+        "structure": 3
+      }
+    },
+    {
+      "id": "chapter-numbering",
+      "label": "图表公式按章编号",
+      "builder": "examples.create_chapter_numbering_demo",
+      "builder_kind": "chapter_numbering",
+      "categories": ["structure", "equation_layout"],
+      "allow_structure_changes": true,
+      "allow_equation_layout_changes": true,
+      "content_policy": "authorized_structure",
+      "required_final_text": [
+        "图 1-1 第1章响应趋势",
+        "表 1-1 第1章统计摘要",
+        "(1.1)",
+        "图 2-1 第2章响应趋势",
+        "表 2-1 第2章统计摘要",
+        "(2.1)"
+      ],
+      "forbidden_final_text": ["图 1-9", "表 1-5", "(1.7)", "图 2-10", "表 2-6", "(2.8)"],
+      "expected_issue_codes": {
+        "equation_layout.center_right": 2,
+        "structure.equation_number.numbering": 2,
+        "structure.figure_caption.numbering": 2,
+        "structure.table_caption.numbering": 2
+      },
+      "expected_categories": {
+        "equation_layout": 2,
+        "structure": 6
+      }
+    },
+    {
+      "id": "equation-layout",
+      "label": "公式居中与连续编号",
+      "builder": "examples.create_equation_layout_demo",
+      "categories": ["equation_layout", "structure"],
+      "allow_structure_changes": true,
+      "allow_equation_layout_changes": true,
+      "content_policy": "authorized_structure",
+      "required_final_text": ["(1)", "(2)", "(3)"],
+      "forbidden_final_text": ["(4)", "(9)"],
+      "expected_issue_codes": {
+        "equation_layout.center_right": 3,
+        "structure.equation_number.numbering": 3
+      },
+      "expected_categories": {
+        "equation_layout": 3,
+        "structure": 3
+      }
+    },
+    {
+      "id": "figure-layout",
+      "label": "图片尺寸与对齐",
+      "builder": "examples.create_figure_layout_demo",
+      "categories": ["figure_layout"],
+      "content_policy": "preserve",
+      "expected_issue_codes": {
+        "figure_layout.alignment": 1,
+        "figure_layout.width": 1
+      },
+      "expected_categories": {
+        "figure_layout": 2
+      }
+    },
+    {
+      "id": "header-footer",
+      "label": "分节页眉页脚与页码",
+      "builder": "examples.create_header_footer_demo",
+      "categories": ["header_footer"],
+      "content_policy": "preserve",
+      "expected_issue_codes": {
+        "header_footer.footer_distance_cm": 2,
+        "header_footer.header_distance_cm": 2,
+        "header_footer.page_number_alignment": 2,
+        "header_footer.page_number_format": 1,
+        "header_footer.page_number_start": 2
+      },
+      "expected_categories": {
+        "header_footer": 9
+      }
+    },
+    {
+      "id": "paragraph-pagination",
+      "label": "标题与正文分页控制",
+      "builder": "examples.create_paragraph_pagination_demo",
+      "categories": ["paragraph"],
+      "content_policy": "preserve",
+      "expected_issue_codes": {
+        "paragraph.keep_together": 32,
+        "paragraph.keep_with_next": 2,
+        "paragraph.page_break_before": 2,
+        "paragraph.widow_control": 32
+      },
+      "expected_categories": {
+        "paragraph": 68
+      }
+    },
+    {
+      "id": "academic-structure",
+      "label": "图题表题与公式连续编号",
+      "builder": "examples.create_structure_demo",
+      "builder_kind": "academic_structure",
+      "categories": ["structure", "equation_layout"],
+      "allow_structure_changes": true,
+      "allow_equation_layout_changes": true,
+      "content_policy": "authorized_structure",
+      "required_final_text": ["图 1 实验组响应趋势", "图 2 对照组响应趋势", "表 1 实验统计摘要", "(1)"],
+      "forbidden_final_text": ["图 3 实验组响应趋势", "表 5 实验统计摘要", "(7)"],
+      "expected_issue_codes": {
+        "equation_layout.center_right": 1,
+        "structure.equation_number.numbering": 1,
+        "structure.figure_caption.numbering": 1,
+        "structure.table_caption.numbering": 1
+      },
+      "expected_categories": {
+        "equation_layout": 1,
+        "structure": 3
+      }
+    },
+    {
+      "id": "table-content",
+      "label": "表格文字与单元格对齐",
+      "builder": "examples.create_table_content_demo",
+      "categories": ["table_content"],
+      "content_policy": "preserve",
+      "expected_issue_codes": {
+        "table_content.body_alignment": 9,
+        "table_content.body_bold": 9,
+        "table_content.cell_vertical_alignment": 12,
+        "table_content.font_ascii": 12,
+        "table_content.font_east_asia": 12,
+        "table_content.font_size_pt": 12,
+        "table_content.header_alignment": 3,
+        "table_content.header_bold": 3,
+        "table_content.table_alignment": 1
+      },
+      "expected_categories": {
+        "table_content": 73
+      }
+    },
+    {
+      "id": "table-geometry",
+      "label": "表格宽度列宽与内边距",
+      "builder": "examples.create_table_geometry_demo",
+      "categories": ["table_geometry"],
+      "content_policy": "preserve",
+      "expected_issue_codes": {
+        "table_geometry.autofit": 1,
+        "table_geometry.cell_margin_bottom": 12,
+        "table_geometry.cell_margin_left": 12,
+        "table_geometry.cell_margin_right": 12,
+        "table_geometry.cell_margin_top": 12,
+        "table_geometry.column_widths": 1,
+        "table_geometry.table_width": 1
+      },
+      "expected_categories": {
+        "table_geometry": 51
+      }
+    },
+    {
+      "id": "table-pagination",
+      "label": "跨页表头行拆分与题注保持",
+      "builder": "examples.create_table_pagination_demo",
+      "categories": ["table_pagination"],
+      "content_policy": "preserve",
+      "expected_issue_codes": {
+        "table.pagination.keep_caption": 1,
+        "table.pagination.repeat_header": 1,
+        "table.pagination.row_break": 1
+      },
+      "expected_categories": {
+        "table_pagination": 3
+      }
+    },
+    {
+      "id": "three-line-table",
+      "label": "三线表精确边框",
+      "builder": "examples.create_three_line_table_demo",
+      "categories": ["table"],
+      "content_policy": "preserve",
+      "expected_issue_codes": {
+        "table.three_line.bottom": 2,
+        "table.three_line.extra_borders": 2,
+        "table.three_line.header_bottom": 2,
+        "table.three_line.top": 2
+      },
+      "expected_categories": {
+        "table": 8
+      }
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0",
+  "templates": [
+    {
+      "id": "ieee-tqe-v4",
+      "name": "IEEE Transactions on Quantum Engineering (TQE) v4",
+      "publisher": "IEEE",
+      "publication": "IEEE Transactions on Quantum Engineering",
+      "version": "4",
+      "coverage": "partial",
+      "reviewed_on": "2026-07-15",
+      "rule_pack": "rules/ieee-tqe-v4.partial.json",
+      "aliases": [
+        "tqe",
+        "ieee tqe",
+        "transactions on quantum engineering",
+        "trans quantum engineering",
+        "trans"
+      ],
+      "supported_scope": [
+        "Figure captions below figures with continuous Arabic numbering",
+        "Table captions above tables with continuous uppercase Roman numbering",
+        "Equation numbers on the right with continuous Arabic numbering"
+      ],
+      "unsupported_scope": [
+        "First-page title and author block styles",
+        "Single-column to double-column section transition",
+        "Exact column widths and spacing",
+        "Abstract word-count and content constraints",
+        "Reference-list style and citation semantics",
+        "Publication-specific graphics resolution and file submission checks"
+      ],
+      "warning": "该条目仅适用于 IEEE Transactions on Quantum Engineering。搜索“trans”只用于查找候选刊物，不能把本模板当作所有 IEEE Transactions 的通用模板。",
+      "sources": [
+        {
+          "title": "IEEE Article Templates",
+          "url": "https://journals.ieeeauthorcenter.ieee.org/create-your-ieee-journal-article/authoring-tools-and-templates/tools-for-ieee-authors/ieee-article-templates/",
+          "kind": "official_template_index",
+          "accessed_on": "2026-07-15",
+          "official": true
+        },
+        {
+          "title": "Transactions in Quantum Engineering Template v4",
+          "url": "https://journals.ieeeauthorcenter.ieee.org/wp-content/uploads/sites/7/TQE_Template_v4.pdf",
+          "kind": "official_template_pdf",
+          "accessed_on": "2026-07-15",
+          "official": true
+        }
+      ]
+    }
+  ]
+}
