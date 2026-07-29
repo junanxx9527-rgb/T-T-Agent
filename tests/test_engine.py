@@ -15,6 +15,7 @@ from tt_agent.docx_utils import document_text
 from tt_agent.cli import main as cli_main
 from tt_agent.engine import DocxFormatEngine
 from tt_agent.learner import learn_from_reference_docx
+from tt_agent.models import FormatRulePack, ParagraphRule, ParagraphSelector
 from tt_agent.rules import load_rule_pack, save_rule_pack
 
 
@@ -67,6 +68,72 @@ class EngineTests(unittest.TestCase):
         self._create_broken_document(source)
         with self.assertRaises(ValueError):
             DocxFormatEngine().fix(source, source, load_rule_pack(RULES))
+
+    def test_run_color_resolves_paragraph_style_after_default_character_style(self) -> None:
+        source = self.work / "styled-color.docx"
+        fixed = self.work / "styled-color.fixed.docx"
+        document = Document()
+        document.styles["Heading 1"].font.color.rgb = RGBColor(47, 84, 150)
+        document.add_paragraph("1 标题", style="Heading 1")
+        document.save(source)
+        rules = FormatRulePack(
+            schema_version="1.0",
+            id="black-heading",
+            name="黑色标题",
+            version="1.0",
+            paragraphs=[
+                ParagraphRule(
+                    id="heading",
+                    label="标题",
+                    selector=ParagraphSelector(style_names=["Heading 1"]),
+                    font_color_hex="000000",
+                )
+            ],
+        )
+
+        before, after = DocxFormatEngine().fix(source, fixed, rules)
+
+        self.assertEqual(["run.font_color_hex"], [issue.code for issue in before.issues])
+        self.assertEqual(0, after.issue_count)
+        self.assertEqual(
+            RGBColor(0, 0, 0),
+            Document(fixed).paragraphs[0].runs[0].font.color.rgb,
+        )
+
+    def test_repairs_exact_point_line_spacing_and_first_line_indent(self) -> None:
+        source = self.work / "exact-paragraph.docx"
+        fixed = self.work / "exact-paragraph.fixed.docx"
+        document = Document()
+        paragraph = document.add_paragraph("Exact paragraph", style="Normal")
+        paragraph.paragraph_format.line_spacing = Pt(10)
+        paragraph.paragraph_format.first_line_indent = Pt(4)
+        document.save(source)
+        rules = FormatRulePack(
+            schema_version="1.0",
+            id="exact-paragraph",
+            name="Exact paragraph",
+            version="1.0",
+            paragraphs=[
+                ParagraphRule(
+                    id="body",
+                    label="Body",
+                    selector=ParagraphSelector(style_names=["Normal"]),
+                    line_spacing_pt=13.5,
+                    first_line_indent_pt=12.0,
+                )
+            ],
+        )
+
+        before, after = DocxFormatEngine().fix(source, fixed, rules)
+
+        self.assertEqual(
+            {"paragraph.line_spacing_pt", "paragraph.first_line_indent_pt"},
+            {issue.code for issue in before.issues},
+        )
+        self.assertEqual(0, after.issue_count)
+        repaired = Document(fixed).paragraphs[0].paragraph_format
+        self.assertAlmostEqual(13.5, repaired.line_spacing.pt, places=1)
+        self.assertAlmostEqual(12.0, repaired.first_line_indent.pt, places=1)
 
     def test_learn_and_reload_rule_pack(self) -> None:
         reference = self.work / "reference.docx"

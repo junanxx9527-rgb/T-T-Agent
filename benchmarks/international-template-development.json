@@ -1,0 +1,96 @@
+{
+  "schema_version": "1.0",
+  "id": "international-template-development",
+  "name": "T-T Agent International Template Development Benchmark",
+  "corpus_class": "development_fixture",
+  "claim_boundary": "Fixtures are generated inside the project and only verify deterministic behavior for the explicitly supported ACM and IEEE TQE rule subsets. They cannot establish 96% accuracy on real international submissions.",
+  "cases": [
+    {
+      "id": "acm-word-submission-2026-errors",
+      "label": "ACM Word submission style and caption repair",
+      "builder": "examples.create_international_template_fixture",
+      "builder_kind": "template_profile",
+      "template_id": "acm-word-submission-2026",
+      "categories": ["paragraph", "typography", "structure"],
+      "allow_structure_changes": true,
+      "content_policy": "authorized_structure",
+      "required_final_text": [
+        "Figure 1: Deterministic response",
+        "Table 1: Deterministic summary"
+      ],
+      "forbidden_final_text": ["Figure 4:", "Table 5:"],
+      "expected_issue_codes": {
+        "paragraph.alignment": 12,
+        "paragraph.first_line_indent_pt": 2,
+        "paragraph.keep_with_next": 4,
+        "paragraph.line_spacing_pt": 12,
+        "paragraph.space_after": 12,
+        "paragraph.space_before": 8,
+        "paragraph.widow_control": 1,
+        "run.bold": 4,
+        "run.font_ascii": 12,
+        "run.font_color_hex": 12,
+        "run.font_size_pt": 12,
+        "run.italic": 1,
+        "structure.figure_caption.numbering": 1,
+        "structure.table_caption.numbering": 1
+      },
+      "expected_categories": {
+        "paragraph": 51,
+        "structure": 2,
+        "typography": 41
+      }
+    },
+    {
+      "id": "acm-word-submission-2026-clean",
+      "label": "ACM Word compliant fixture zero false positives",
+      "builder": "examples.create_international_template_fixture",
+      "builder_kind": "template_profile",
+      "fixture_variant": "clean",
+      "template_id": "acm-word-submission-2026",
+      "categories": ["paragraph", "typography", "structure"],
+      "content_policy": "preserve",
+      "expected_issue_codes": {},
+      "expected_categories": {}
+    },
+    {
+      "id": "ieee-tqe-v4-errors",
+      "label": "IEEE TQE caption and equation numbering repair",
+      "builder": "examples.create_international_template_fixture",
+      "builder_kind": "template_profile",
+      "template_id": "ieee-tqe-v4",
+      "categories": ["structure", "equation_layout"],
+      "allow_structure_changes": true,
+      "allow_equation_layout_changes": true,
+      "content_policy": "authorized_structure",
+      "required_final_text": [
+        "FIGURE 1. Quantum response sample",
+        "TABLE I. Measurement summary",
+        "(1)"
+      ],
+      "forbidden_final_text": ["FIGURE 3.", "TABLE IV.", "(7)"],
+      "expected_issue_codes": {
+        "equation_layout.center_right": 1,
+        "structure.equation_number.numbering": 1,
+        "structure.figure_caption.numbering": 1,
+        "structure.table_caption.numbering": 1
+      },
+      "expected_categories": {
+        "equation_layout": 1,
+        "structure": 3
+      }
+    },
+    {
+      "id": "ieee-tqe-v4-clean",
+      "label": "IEEE TQE supported-scope clean fixture zero false positives",
+      "builder": "examples.create_international_template_fixture",
+      "builder_kind": "template_profile",
+      "fixture_variant": "clean",
+      "template_id": "ieee-tqe-v4",
+      "categories": ["structure", "equation_layout"],
+      "content_policy": "preserve",
+      "expected_issue_codes": {},
+      "expected_categories": {}
+    }
+  ]
+}

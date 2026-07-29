@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.0",
+  "title": "国内学术格式资料目录",
+  "reviewed_on": "2026-07-29",
+  "principle": "评价分区只作为检索标签；可执行规则始终绑定具体刊物或学校、文档类型和版本。",
+  "groups": [
+    {
+      "id": "journals",
+      "label": "国内期刊",
+      "path": "journals",
+      "classification": ["学科", "具体刊物", "版本"]
+    },
+    {
+      "id": "degree-theses",
+      "label": "学位论文",
+      "path": "degree-theses",
+      "classification": ["培养层次", "学校", "版本"]
+    }
+  ],
+  "active_profiles": [
+    "journals/computer-science/frontiers-of-computer-science-2025",
+    "journals/electronic-information/jeit-2026",
+    "degree-theses/graduate/sjtu-2025",
+    "degree-theses/undergraduate/ustc-2025"
+  ],
+  "candidate_queue": [
+    {
+      "publication": "计算机学报",
+      "classification": "journals/computer-science",
+      "status": "official_template_link_confirmed_artifact_pending",
+      "official_url": "https://cjc.ict.ac.cn/"
+    },
+    {
+      "publication": "软件学报",
+      "classification": "journals/computer-science",
+      "status": "official_guidelines_confirmed_template_artifact_pending",
+      "official_url": "https://jos.org.cn/jos/ch/reader/view_fixed_content.aspx?id=instructions"
+    },
+    {
+      "publication": "计算机研究与发展",
+      "classification": "journals/computer-science",
+      "status": "official_template_link_confirmed_artifact_pending",
+      "official_url": "https://crad.ict.ac.cn/journalx/authorLogOn.action"
+    },
+    {
+      "publication": "电子学报",
+      "classification": "journals/electronic-information",
+      "status": "official_site_confirmed_detailed_template_pending",
+      "official_url": "https://www.ejournal.org.cn/zh/home/"
+    },
+    {
+      "publication": "中国科学技术大学研究生学位论文",
+      "classification": "degree-theses/graduate",
+      "status": "official_template_pending_rule_extraction",
+      "official_url": "https://gradschool.ustc.edu.cn/column/190"
+    },
+    {
+      "publication": "上海交通大学本科毕业论文",
+      "classification": "degree-theses/undergraduate",
+      "status": "official_template_pending_rule_extraction",
+      "official_url": "https://www.jwc.sjtu.edu.cn/info/1222/123971.htm"
+    }
+  ]
+}

@@ -77,6 +77,15 @@ python -m unittest discover -s tests
   开发样例冒充独立测试集。
 - 私有语料和私有清单路径已加入 `.gitignore`。
 
+## 2026-07-29 真实留出集冻结协议
+
+- 新增 `holdout init/add/remove/status/freeze/combine`，初始化不运行检测器。
+- 文档地图不保存正文，只记录位置、样式、字符数、文本哈希和结构计数。
+- 每个问题独立标注代码、类别、位置和 `fixed/manual` 预期。
+- 冻结同时绑定源 DOCX、规则包与标注文件 SHA-256，任一变化在创建输出前失败。
+- 独立留出按代码和位置共同计分；同代码错位置会同时计为假阳性和假阴性。
+- 协议 v1 只允许不改变字符内容的 `preserve` 案例；结构文本变化尚未开放。
+
 ## 2026-07-15 Windows 便携版（2026-07-18 已重构建）
 
 - 新增可复现的 `scripts/build_windows_portable.ps1 -Clean` 发布流水线。

@@ -33,11 +33,23 @@ def effective_run_value(run: Any, attribute: str) -> Any:
     direct = getattr(run.font, attribute)
     if direct is not None:
         return direct
-    for style in style_chain(run.style or run._parent.style):
+    for style in run_style_chain(run):
         value = getattr(style.font, attribute)
         if value is not None:
             return value
     return None
+
+
+def run_style_chain(run: Any) -> Iterable[Any]:
+    seen: set[int] = set()
+    for root in (run.style, run._parent.style):
+        if root is None:
+            continue
+        for style in style_chain(root):
+            if id(style) in seen:
+                continue
+            seen.add(id(style))
+            yield style
 
 
 def _font_name_from_element(element: Any, key: str) -> str | None:
@@ -54,7 +66,7 @@ def effective_font_name(run: Any, east_asia: bool = False) -> str | None:
         return direct
     if not east_asia and run.font.name:
         return run.font.name
-    for style in style_chain(run.style or run._parent.style):
+    for style in run_style_chain(run):
         name = _font_name_from_element(style._element, key)
         if name:
             return name
@@ -76,7 +88,7 @@ def set_font_name(run: Any, name: str, east_asia: bool = False) -> None:
 
 def effective_font_color_hex(run: Any) -> str:
     fonts = [run.font]
-    fonts.extend(style.font for style in style_chain(run.style or run._parent.style))
+    fonts.extend(style.font for style in run_style_chain(run))
     for font in fonts:
         if font.color.rgb is not None:
             return str(font.color.rgb).upper()

@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0",
+  "id": "sjtu-graduate-thesis-2025-partial",
+  "name": "上海交通大学研究生学位论文 2025 已核验规则",
+  "version": "2025.0.0-partial.1",
+  "source": {
+    "type": "catalog_template",
+    "status": "verified_partial",
+    "catalog_template_id": "sjtu-graduate-thesis-2025",
+    "publisher": "上海交通大学研究生院",
+    "publication": "上海交通大学研究生学位论文",
+    "reviewed_on": "2026-07-29",
+    "note": "院系覆盖规则、正文二选一字号和编号体系二选一必须由用户确认。",
+    "official_sources": [
+      "https://gs.sjtu.edu.cn/post/detail/Z3MzNDA0",
+      "https://www.gs.sjtu.edu.cn/post/detail/Z3M2MjU"
+    ]
+  },
+  "page": {
+    "width_cm": 21.0,
+    "height_cm": 29.7,
+    "top_cm": 3.5,
+    "bottom_cm": 4.0,
+    "left_cm": 2.5,
+    "right_cm": 2.5
+  },
+  "paragraphs": [
+    {
+      "id": "sjtu-heading-1",
+      "label": "上海交大一级标题",
+      "selector": {
+        "style_names": ["标题 1", "Heading 1"]
+      },
+      "font_ascii": "Times New Roman",
+      "font_east_asia": "黑体",
+      "font_size_pt": 16.0,
+      "font_color_hex": "000000",
+      "bold": true,
+      "alignment": "center",
+      "page_break_before": true
+    },
+    {
+      "id": "sjtu-heading-2",
+      "label": "上海交大二级标题",
+      "selector": {
+        "style_names": ["标题 2", "Heading 2"]
+      },
+      "font_ascii": "Times New Roman",
+      "font_east_asia": "黑体",
+      "font_size_pt": 14.0,
+      "font_color_hex": "000000",
+      "bold": true,
+      "alignment": "left"
+    },
+    {
+      "id": "sjtu-heading-3",
+      "label": "上海交大三级标题",
+      "selector": {
+        "style_names": ["标题 3", "Heading 3"]
+      },
+      "font_ascii": "Times New Roman",
+      "font_east_asia": "黑体",
+      "font_size_pt": 12.0,
+      "font_color_hex": "000000",
+      "bold": true,
+      "alignment": "left"
+    },
+    {
+      "id": "sjtu-caption-color",
+      "label": "上海交大图表题注文字颜色",
+      "selector": {
+        "style_names": ["题注", "Caption"]
+      },
+      "font_color_hex": "000000"
+    }
+  ],
+  "structures": [
+    {
+      "id": "sjtu-figures",
+      "label": "上海交大图题位置",
+      "kind": "figure_caption",
+      "position": "below",
+      "severity": "error"
+    },
+    {
+      "id": "sjtu-tables",
+      "label": "上海交大表题位置",
+      "kind": "table_caption",
+      "position": "above",
+      "severity": "error"
+    },
+    {
+      "id": "sjtu-equations",
+      "label": "上海交大公式编号位置",
+      "kind": "equation_number",
+      "position": "right",
+      "severity": "error"
+    }
+  ]
+}

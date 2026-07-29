@@ -2,6 +2,124 @@
   "schema_version": "1.0",
   "templates": [
     {
+      "id": "hep-fcs-word-2025",
+      "name": "Frontiers of Computer Science Word Template 2025",
+      "publisher": "Higher Education Press / Springer",
+      "publication": "Frontiers of Computer Science",
+      "version": "2025",
+      "coverage": "partial",
+      "reviewed_on": "2026-07-29",
+      "rule_pack": "domestic/journals/computer-science/frontiers-of-computer-science-2025/rule-pack.partial.json",
+      "profile_dir": "domestic/journals/computer-science/frontiers-of-computer-science-2025",
+      "region": "domestic",
+      "document_kind": "journal_article",
+      "disciplines": ["计算机科学", "computer science"],
+      "article_types": ["research article", "review article", "letter"],
+      "evaluation_tags": ["国内主办英文期刊"],
+      "evidence_status": "verified_partial",
+      "scope_level": "publication",
+      "aliases": ["FCS", "Frontiers of Computer Science", "计算机科学前沿"],
+      "supported_scope": [
+        "图题位于图下并按阿拉伯数字连续编号",
+        "公式编号位于右侧并按阿拉伯数字连续编号",
+        "识别三线表要求，并在边线宽度或表头行数不确定时向用户提问"
+      ],
+      "unsupported_scope": [
+        "首页标题、作者、单位和通信作者区域的完整样式",
+        "Word 模板中的出版排版专用分节和页面几何",
+        "图像分辨率及独立图形文件质量",
+        "摘要内容、参考文献语义和投稿系统字段"
+      ],
+      "warning": "该规则仅对应 FCS 2025 Word 模板的已核验部分；SCI 或分区标签不是排版规则，不能泛化到其他期刊。",
+      "sources": [
+        {
+          "title": "FCS Instructions for Authors",
+          "url": "https://journal.hep.com.cn/fcs/EN/guidelines",
+          "kind": "official_author_guidelines",
+          "accessed_on": "2026-07-29",
+          "official": true
+        },
+        {
+          "title": "FCS Download Templates",
+          "url": "https://journal.hep.com.cn/fcs/EN/download_templates",
+          "kind": "official_template_index",
+          "accessed_on": "2026-07-29",
+          "official": true
+        },
+        {
+          "title": "FCS MS Word Template 2025",
+          "url": "https://journal.hep.com.cn/hep/EN/file/download/?fileId=JUknhLfWuL4OhMkHGi0CMQ%3D%3D&fileName=template+in+MS+Word_2025.docx&type=file",
+          "kind": "official_template_docx",
+          "accessed_on": "2026-07-29",
+          "official": true,
+          "sha256": "CECCD6114272C640B6943695DD60D0E086623A9FC7B03C745C6D1EB42F375D6C"
+        }
+      ]
+    },
+    {
+      "id": "acm-word-submission-2026",
+      "name": "ACM Word Submission Template 2026 Snapshot",
+      "publisher": "Association for Computing Machinery",
+      "publication": "ACM Conferences and Journals using the Word Submission Template",
+      "version": "2026-07-29 snapshot",
+      "coverage": "partial",
+      "reviewed_on": "2026-07-29",
+      "rule_pack": "international/publishers/acm/word-submission-2026/rule-pack.partial.json",
+      "profile_dir": "international/publishers/acm/word-submission-2026",
+      "region": "international",
+      "document_kind": "journal_article",
+      "scope_level": "publisher_family",
+      "disciplines": ["computer science", "computing"],
+      "article_types": ["journal article", "conference paper"],
+      "evaluation_tags": ["ACM", "TAPS", "single-column submission"],
+      "evidence_status": "verified_partial",
+      "required_fonts": ["Linux Libertine O", "Linux Biolinum O"],
+      "aliases": [
+        "ACM Word",
+        "ACM submission template",
+        "ACM TAPS Word",
+        "acm manuscript"
+      ],
+      "supported_scope": [
+        "ACM 命名样式中的标题、摘要、三级标题、正文、题注、公式和参考文献字体与段落格式",
+        "图题位于图下、表题位于表上并按阿拉伯数字连续编号"
+      ],
+      "unsupported_scope": [
+        "编号公式的布局、交叉引用与模板字段完整性",
+        "目标期刊或会议的匿名、字数、页数和文章类型覆盖要求",
+        "ACM Primary Article Template 宏、Crosslinking 和 TAPS Manuscript Validation",
+        "CCS Concepts、ORCID、替代文本和文档元数据完整性",
+        "Linux Libertine O 与 Linux Biolinum O 字体的自动安装",
+        "TAPS 生成的最终双栏或期刊特定版式"
+      ],
+      "warning": "这是 ACM 官方单栏 Word 投稿格式族，不是任意 ACM 期刊的完整规则。启动前必须再确认目标刊物或会议的覆盖要求；本机缺少官方字体时只能设置字体名称，不能保证 PDF 字形完全一致。",
+      "sources": [
+        {
+          "title": "ACM Preparing Your Article for Submission",
+          "url": "https://www.acm.org/publications/authors/submissions",
+          "kind": "official_author_workflow",
+          "accessed_on": "2026-07-29",
+          "official": true
+        },
+        {
+          "title": "ACM Word Submission Template",
+          "url": "https://www.acm.org/binaries/content/assets/publications/taps/acm_submission_template.docx",
+          "kind": "official_template_docx",
+          "accessed_on": "2026-07-29",
+          "official": true,
+          "sha256": "05E757A3C93F9CBF9DBCA257009D48D141F311B1132F8396B8CDB2FBAC9EF0E9"
+        },
+        {
+          "title": "Submission Template for ACM Papers",
+          "url": "https://authors.acm.org/binaries/content/assets/publications/taps/acm_layout_submission_template.pdf",
+          "kind": "official_template_pdf",
+          "accessed_on": "2026-07-29",
+          "official": true,
+          "sha256": "0603FA7C467981838F3AF9AED0440779F6F999AF2FBB0644F594286E20A8009C"
+        }
+      ]
+    },
+    {
       "id": "ieee-tqe-v4",
       "name": "IEEE Transactions on Quantum Engineering (TQE) v4",
       "publisher": "IEEE",
@@ -10,6 +128,13 @@
       "coverage": "partial",
       "reviewed_on": "2026-07-15",
       "rule_pack": "rules/ieee-tqe-v4.partial.json",
+      "region": "international",
+      "document_kind": "journal_article",
+      "disciplines": ["quantum engineering"],
+      "article_types": ["journal article"],
+      "evaluation_tags": ["IEEE Transactions"],
+      "evidence_status": "verified_partial",
+      "scope_level": "publication",
       "aliases": [
         "tqe",
         "ieee tqe",
@@ -44,6 +169,152 @@
           "url": "https://journals.ieeeauthorcenter.ieee.org/wp-content/uploads/sites/7/TQE_Template_v4.pdf",
           "kind": "official_template_pdf",
           "accessed_on": "2026-07-15",
+          "official": true
+        }
+      ]
+    },
+    {
+      "id": "jeit-submission-2026",
+      "name": "《电子与信息学报》投稿格式 2026",
+      "publisher": "中国科学院空天信息创新研究院 / 科学出版社",
+      "publication": "电子与信息学报",
+      "version": "2026-07",
+      "coverage": "partial",
+      "reviewed_on": "2026-07-29",
+      "rule_pack": "domestic/journals/electronic-information/jeit-2026/rule-pack.partial.json",
+      "profile_dir": "domestic/journals/electronic-information/jeit-2026",
+      "region": "domestic",
+      "document_kind": "journal_article",
+      "disciplines": ["电子科学与技术", "信息与通信工程", "计算机技术"],
+      "article_types": ["研究型论文", "综述论文", "数据论文"],
+      "evaluation_tags": ["国内中文期刊"],
+      "evidence_status": "verified_partial",
+      "scope_level": "publication",
+      "required_fonts": ["Euclid", "宋体"],
+      "aliases": ["电子与信息学报", "JEIT"],
+      "supported_scope": [
+        "正文单栏、五号、两端对齐的可确定样式检查",
+        "图题在图下、表题在表上并连续编号",
+        "识别三线表要求，并在边线宽度或表头行数不确定时向用户提问"
+      ],
+      "unsupported_scope": [
+        "中文与英文正文采用不同精确行距的混排修复",
+        "图像文件 600 ppi、矢量格式和线宽质量",
+        "参考文献数量、近两年占比与中英文对照语义",
+        "双盲稿中的作者身份信息脱敏",
+        "公式变量正斜体的数学语义判断"
+      ],
+      "warning": "2026 年网页通知与 2025 投稿须知共同构成当前证据；若官网再次更新，执行前应重新核验。",
+      "sources": [
+        {
+          "title": "《电子与信息学报》资料下载",
+          "url": "https://jeit.ac.cn/news/ziliao.htm",
+          "kind": "official_materials_index",
+          "accessed_on": "2026-07-29",
+          "official": true
+        },
+        {
+          "title": "《电子与信息学报》投稿须知 2025",
+          "url": "https://jeit.ac.cn/fileDZYXXXB_ONLY/cms/news/info/2025/02/4fe0cfff73ce4d7f8f0f1a004daff09f/%E3%80%8A%E7%94%B5%E5%AD%90%E4%B8%8E%E4%BF%A1%E6%81%AF%E5%AD%A6%E6%8A%A5%E3%80%8B%E6%8A%95%E7%A8%BF%E9%A1%BB%E7%9F%A5%202025.pdf",
+          "kind": "official_author_guidelines_pdf",
+          "accessed_on": "2026-07-29",
+          "official": true,
+          "sha256": "50364C8A95EA041DFFDCD856F5EB5E52BCE78882DF0F35D18C673326A327F8AB"
+        }
+      ]
+    },
+    {
+      "id": "sjtu-graduate-thesis-2025",
+      "name": "上海交通大学研究生学位论文格式 2025",
+      "publisher": "上海交通大学研究生院",
+      "publication": "上海交通大学研究生学位论文",
+      "version": "2025",
+      "coverage": "partial",
+      "reviewed_on": "2026-07-29",
+      "rule_pack": "domestic/degree-theses/graduate/sjtu-2025/rule-pack.partial.json",
+      "profile_dir": "domestic/degree-theses/graduate/sjtu-2025",
+      "region": "domestic",
+      "document_kind": "degree_thesis",
+      "disciplines": ["全学科", "理工科"],
+      "article_types": ["硕士学位论文", "博士学位论文"],
+      "evaluation_tags": ["研究生学位论文"],
+      "evidence_status": "verified_partial",
+      "scope_level": "institution",
+      "aliases": ["上海交大研究生论文", "SJTU graduate thesis", "交大学位论文"],
+      "supported_scope": [
+        "A4 页面及官方 Word 模板中的页边距",
+        "一至三级标题字号、字体、粗体、对齐及一级标题另起页",
+        "图题在图下、表题在表上、公式编号在右侧"
+      ],
+      "unsupported_scope": [
+        "正文允许小四或五号所形成的二选一",
+        "图表公式可连续编号或分章编号所形成的二选一",
+        "院系另行规定的覆盖要求",
+        "封面、授权书、页眉页码起始页和参考文献语义"
+      ],
+      "warning": "学校规范明确允许院系另行规定；提交前必须确认院系是否有覆盖模板。",
+      "sources": [
+        {
+          "title": "上海交通大学研究生学位论文写作指南 2025",
+          "url": "https://gs.sjtu.edu.cn/post/detail/Z3MzNDA0",
+          "kind": "official_writing_guide",
+          "accessed_on": "2026-07-29",
+          "official": true
+        },
+        {
+          "title": "上海交通大学研究生学位论文 Word 模板 2024",
+          "url": "https://www.gs.sjtu.edu.cn/storage/gs/web/cn/article/2024/07/8dff34547269297128145bdf67d7794b.docx",
+          "kind": "official_template_docx",
+          "accessed_on": "2026-07-29",
+          "official": true,
+          "sha256": "22DFEBF3332939293B1B08BB158FD479B7267162FFB63A82D95C3E8366C1A81F"
+        }
+      ]
+    },
+    {
+      "id": "ustc-undergraduate-thesis-2025",
+      "name": "中国科学技术大学本科毕业论文（设计）格式 2025",
+      "publisher": "中国科学技术大学教务处",
+      "publication": "中国科学技术大学本科毕业论文（设计）",
+      "version": "2025",
+      "coverage": "partial",
+      "reviewed_on": "2026-07-29",
+      "rule_pack": "domestic/degree-theses/undergraduate/ustc-2025/rule-pack.partial.json",
+      "profile_dir": "domestic/degree-theses/undergraduate/ustc-2025",
+      "region": "domestic",
+      "document_kind": "degree_thesis",
+      "disciplines": ["全学科", "理工科"],
+      "article_types": ["本科毕业论文", "本科毕业设计"],
+      "evaluation_tags": ["本科毕业论文"],
+      "evidence_status": "verified_partial",
+      "scope_level": "institution",
+      "aliases": ["中科大本科论文", "USTC undergraduate thesis", "本科毕业论文"],
+      "supported_scope": [
+        "A4 页面",
+        "一至三级标题字号、字体、对齐及章标题另起页",
+        "正文与题注的可确定字体、字号和对齐",
+        "图题在图下、表题在表上、公式编号在右侧"
+      ],
+      "unsupported_scope": [
+        "固定 20 磅行距的精确修复",
+        "图表公式可连续编号或分章编号所形成的二选一",
+        "封面、诚信声明、页眉固定文本和从目录起算的页码",
+        "GB/T 7714-2015 引用体系的语义一致性"
+      ],
+      "warning": "本条目以 2025 质量标准为准；2021 Word 样例仅作历史对照，不覆盖当前标准。",
+      "sources": [
+        {
+          "title": "中国科学技术大学本科毕业论文（设计）质量标准（试行）2025",
+          "url": "https://www.teach.ustc.edu.cn/wp-content/uploads/2025/09/%E6%95%99%E5%AD%97202532%E5%8F%B7-%E4%B8%AD%E5%9B%BD%E7%A7%91%E5%AD%A6%E6%8A%80%E6%9C%AF%E5%A4%A7%E5%AD%A6%E6%9C%AC%E7%A7%91%E6%AF%95%E4%B8%9A%E8%AE%BA%E6%96%87%EF%BC%88%E8%AE%BE%E8%AE%A1%EF%BC%89%E8%B4%A8%E9%87%8F%E6%A0%87%E5%87%86%EF%BC%88%E8%AF%95%E8%A1%8C%EF%BC%89.pdf",
+          "kind": "official_quality_standard_pdf",
+          "accessed_on": "2026-07-29",
+          "official": true
+        },
+        {
+          "title": "中国科学技术大学本科毕业论文格式样例",
+          "url": "https://www.teach.ustc.edu.cn/?attachment_id=13867",
+          "kind": "official_template_index",
+          "accessed_on": "2026-07-29",
           "official": true
         }
       ]

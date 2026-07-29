@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0",
+  "id": "jeit-submission-2026-partial",
+  "name": "《电子与信息学报》2026 已核验投稿规则",
+  "version": "2026.7.0-partial.1",
+  "source": {
+    "type": "catalog_template",
+    "status": "verified_partial",
+    "catalog_template_id": "jeit-submission-2026",
+    "publisher": "中国科学院空天信息创新研究院 / 科学出版社",
+    "publication": "电子与信息学报",
+    "reviewed_on": "2026-07-29",
+    "note": "只对明确命名为正文的段落执行五号、字体和两端对齐；精确行距及图形文件质量保留人工检查。",
+    "official_sources": [
+      "https://jeit.ac.cn/news/ziliao.htm"
+    ]
+  },
+  "paragraphs": [
+    {
+      "id": "jeit-body",
+      "label": "电子与信息学报正文",
+      "selector": {
+        "style_names": ["正文", "Body Text"]
+      },
+      "font_ascii": "Euclid",
+      "font_east_asia": "宋体",
+      "font_size_pt": 10.5,
+      "alignment": "justify"
+    }
+  ],
+  "tables": [
+    {
+      "id": "jeit-three-line-table",
+      "label": "电子与信息学报三线表",
+      "kind": "three_line",
+      "severity": "error"
+    }
+  ],
+  "structures": [
+    {
+      "id": "jeit-figures",
+      "label": "电子与信息学报图题",
+      "kind": "figure_caption",
+      "position": "below",
+      "numbering": "continuous_arabic",
+      "start_at": 1,
+      "severity": "error"
+    },
+    {
+      "id": "jeit-tables",
+      "label": "电子与信息学报表题",
+      "kind": "table_caption",
+      "position": "above",
+      "numbering": "continuous_arabic",
+      "start_at": 1,
+      "severity": "error"
+    }
+  ]
+}

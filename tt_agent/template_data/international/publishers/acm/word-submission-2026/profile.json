@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0",
+  "template_id": "acm-word-submission-2026",
+  "classification": {
+    "region": "international",
+    "document_kind": "journal_article",
+    "scope_level": "publisher_family",
+    "publisher": "Association for Computing Machinery",
+    "workflow": "Word submission template",
+    "snapshot": "2026-07-29"
+  },
+  "evidence": {
+    "authority": "official_docx_and_official_template_pdf",
+    "reviewed_on": "2026-07-29",
+    "docx_sha256": "05E757A3C93F9CBF9DBCA257009D48D141F311B1132F8396B8CDB2FBAC9EF0E9",
+    "pdf_sha256": "0603FA7C467981838F3AF9AED0440779F6F999AF2FBB0644F594286E20A8009C",
+    "extraction": {
+      "section_count": 1,
+      "paragraph_count": 194,
+      "table_count": 2,
+      "validated_styles": [
+        "Title_document",
+        "Abstract",
+        "Head1",
+        "Head2",
+        "Head3",
+        "Para",
+        "PostHeadPara",
+        "FigureCaption",
+        "TableCaption",
+        "DisplayFormula",
+        "ReferenceHead",
+        "Bib_entry"
+      ]
+    }
+  },
+  "required_fonts": [
+    "Linux Libertine O",
+    "Linux Biolinum O"
+  ],
+  "executable_checks": [
+    "named_acm_style_typography_alignment_fixed_spacing_indent_and_pagination",
+    "figure_caption_below_with_continuous_arabic_numbering",
+    "table_caption_above_with_continuous_arabic_numbering"
+  ],
+  "manual_checks": [
+    "numbered_equation_layout_and_cross_references",
+    "target_venue_anonymity_length_and_article_type_overrides",
+    "font_installation_and_real_glyph_rendering",
+    "ccs_orcid_alt_text_and_document_metadata",
+    "primary_template_macros_crosslinks_and_taps_validation",
+    "final_taps_generated_layout"
+  ],
+  "notes": [
+    "规则来自官方 DOCX 的样式属性真实读取，不从已发表 PDF 反推全部投稿要求。",
+    "官方模板明确用于 ACM conference or journal 的单栏投稿稿件，不包含最终输出设计。",
+    "官方公式样式与当前通用双制表位修复器的表达不同，编号布局在专用实现前保持人工核对。",
+    "本机未检测到两种 ACM 官方字体，因此 PDF 字形精确度仍是阻塞项。"
+  ]
+}

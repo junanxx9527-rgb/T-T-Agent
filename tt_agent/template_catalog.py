@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import asdict, dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +21,8 @@ class TemplateSource:
     kind: str
     accessed_on: str
     official: bool = True
+    sha256: str = ""
+    note: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,14 +40,53 @@ class TemplateEntry:
     unsupported_scope: tuple[str, ...] = ()
     warning: str = ""
     sources: tuple[TemplateSource, ...] = ()
+    region: str = "international"
+    document_kind: str = "journal_article"
+    disciplines: tuple[str, ...] = ()
+    article_types: tuple[str, ...] = ()
+    evaluation_tags: tuple[str, ...] = ()
+    evidence_status: str = "verified_partial"
+    profile_dir: str = ""
+    scope_level: str = "publication"
+    required_fonts: tuple[str, ...] = ()
     catalog_root: Path = field(default=BUILTIN_TEMPLATE_ROOT, repr=False, compare=False)
 
     def to_dict(self, *, include_rule_path: bool = True) -> dict[str, Any]:
         payload = asdict(self)
         payload.pop("catalog_root", None)
+        payload["font_environment"] = self.font_environment()
         if include_rule_path:
             payload["resolved_rule_pack"] = str(self.resolved_rule_pack)
+            if self.profile_dir:
+                payload["resolved_profile_dir"] = str(self.resolved_profile_dir)
         return payload
+
+    def font_environment(self) -> dict[str, Any]:
+        if not self.required_fonts:
+            return {
+                "status": "not_required",
+                "required": [],
+                "installed": [],
+                "missing": [],
+            }
+        installed_names = _installed_font_names()
+        if installed_names is None:
+            return {
+                "status": "unknown",
+                "required": list(self.required_fonts),
+                "installed": [],
+                "missing": list(self.required_fonts),
+            }
+        installed = [
+            font for font in self.required_fonts if _font_is_installed(font, installed_names)
+        ]
+        missing = [font for font in self.required_fonts if font not in installed]
+        return {
+            "status": "pass" if not missing else "blocked",
+            "required": list(self.required_fonts),
+            "installed": installed,
+            "missing": missing,
+        }
 
     @property
     def resolved_rule_pack(self) -> Path:
@@ -53,6 +96,16 @@ class TemplateEntry:
             candidate.relative_to(root)
         except ValueError as exc:
             raise ValueError(f"模板规则路径越出目录：{self.rule_pack}") from exc
+        return candidate
+
+    @property
+    def resolved_profile_dir(self) -> Path:
+        root = self.catalog_root.resolve()
+        candidate = (root / self.profile_dir).resolve()
+        try:
+            candidate.relative_to(root)
+        except ValueError as exc:
+            raise ValueError(f"模板资料夹路径越出目录：{self.profile_dir}") from exc
         return candidate
 
 
@@ -91,8 +144,20 @@ class TemplateCatalog:
                 _normalize(entry.name),
                 _normalize(entry.publication),
                 _normalize(entry.publisher),
+                _normalize(entry.region),
+                _normalize(entry.document_kind),
+                _normalize(entry.scope_level),
             }
-            fields = primary | aliases
+            classifications = {
+                _normalize(value)
+                for value in (
+                    *entry.disciplines,
+                    *entry.article_types,
+                    *entry.evaluation_tags,
+                    *entry.required_fonts,
+                )
+            }
+            fields = primary | aliases | classifications
             score = 0
             if normalized == _normalize(entry.id):
                 score = 100
@@ -152,6 +217,15 @@ class TemplateCatalog:
                 unsupported_scope=tuple(item.get("unsupported_scope", [])),
                 warning=item.get("warning", ""),
                 sources=sources,
+                region=item.get("region", "international"),
+                document_kind=item.get("document_kind", "journal_article"),
+                disciplines=tuple(item.get("disciplines", [])),
+                article_types=tuple(item.get("article_types", [])),
+                evaluation_tags=tuple(item.get("evaluation_tags", [])),
+                evidence_status=item.get("evidence_status", "verified_partial"),
+                profile_dir=item.get("profile_dir", ""),
+                scope_level=item.get("scope_level", "publication"),
+                required_fonts=tuple(item.get("required_fonts", [])),
                 catalog_root=self.root,
             )
             self._validate_entry(entry)
@@ -164,6 +238,33 @@ class TemplateCatalog:
             raise ValueError(f"模板 {entry.id} 缺少名称或刊物")
         if entry.coverage == "partial" and not entry.unsupported_scope:
             raise ValueError(f"部分覆盖模板 {entry.id} 必须声明未支持范围")
+        if entry.region not in {"domestic", "international"}:
+            raise ValueError(f"模板 {entry.id} region 无效：{entry.region}")
+        if entry.document_kind not in {"journal_article", "degree_thesis"}:
+            raise ValueError(
+                f"模板 {entry.id} document_kind 无效：{entry.document_kind}"
+            )
+        if entry.evidence_status not in {"verified", "verified_partial"}:
+            raise ValueError(
+                f"模板 {entry.id} evidence_status 无效：{entry.evidence_status}"
+            )
+        if entry.scope_level not in {
+            "publication",
+            "publisher_family",
+            "institution",
+        }:
+            raise ValueError(
+                f"模板 {entry.id} scope_level 无效：{entry.scope_level}"
+            )
+        if any(not font.strip() for font in entry.required_fonts):
+            raise ValueError(f"模板 {entry.id} required_fonts 包含空值")
+        for source in entry.sources:
+            if source.sha256 and not re.fullmatch(r"[0-9a-fA-F]{64}", source.sha256):
+                raise ValueError(f"模板 {entry.id} 来源 SHA-256 无效")
+        if entry.profile_dir and not entry.resolved_profile_dir.is_dir():
+            raise FileNotFoundError(
+                f"模板资料夹不存在：{entry.resolved_profile_dir}"
+            )
         path = entry.resolved_rule_pack
         if not path.is_file():
             raise FileNotFoundError(f"模板规则包不存在：{path}")
@@ -173,4 +274,53 @@ class TemplateCatalog:
 
 
 def _normalize(value: str) -> str:
-    return " ".join(re.findall(r"[a-z0-9]+", value.casefold()))
+    return " ".join(re.findall(r"[^\W_]+", value.casefold(), flags=re.UNICODE))
+
+
+def _font_is_installed(font: str, installed_names: frozenset[str]) -> bool:
+    normalized = font.casefold()
+    return any(
+        normalized == name
+        or name.startswith(normalized + " ")
+        or normalized.startswith(name + " ")
+        for name in installed_names
+    )
+
+
+@lru_cache(maxsize=1)
+def _installed_font_names() -> frozenset[str] | None:
+    if os.name != "nt":
+        return None
+    try:
+        import winreg
+    except ImportError:
+        return None
+
+    names: set[str] = set()
+    registry_paths = (
+        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts"),
+        (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts"),
+    )
+    views = (0, winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY)
+    for hive, key_path in registry_paths:
+        for view in views:
+            try:
+                with winreg.OpenKey(hive, key_path, 0, winreg.KEY_READ | view) as key:
+                    index = 0
+                    while True:
+                        try:
+                            display_name, _, _ = winreg.EnumValue(key, index)
+                        except OSError:
+                            break
+                        cleaned = re.sub(
+                            r"\s+\((?:TrueType|OpenType|All res)\)\s*$",
+                            "",
+                            display_name,
+                            flags=re.IGNORECASE,
+                        ).strip()
+                        if cleaned:
+                            names.add(cleaned.casefold())
+                        index += 1
+            except OSError:
+                continue
+    return frozenset(names)

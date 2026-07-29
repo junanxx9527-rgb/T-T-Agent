@@ -223,6 +223,13 @@ class DocxFormatEngine:
             actual_spacing = effective_paragraph_value(paragraph, "line_spacing")
             actual_spacing = actual_spacing if isinstance(actual_spacing, float) else None
             checks.append(("line_spacing", actual_spacing, rule.line_spacing, 0.01))
+        if rule.line_spacing_pt is not None:
+            actual_spacing_pt = points(
+                effective_paragraph_value(paragraph, "line_spacing")
+            )
+            checks.append(
+                ("line_spacing_pt", actual_spacing_pt, rule.line_spacing_pt, 0.1)
+            )
         for attribute, expected in (
             ("space_before", rule.space_before_pt),
             ("space_after", rule.space_after_pt),
@@ -234,6 +241,18 @@ class DocxFormatEngine:
             actual_chars = self._first_line_indent_chars(paragraph)
             checks.append(
                 ("first_line_indent_chars", actual_chars, rule.first_line_indent_chars, 0.01)
+            )
+        if rule.first_line_indent_pt is not None:
+            actual_indent_pt = points(
+                effective_paragraph_value(paragraph, "first_line_indent")
+            )
+            checks.append(
+                (
+                    "first_line_indent_pt",
+                    actual_indent_pt,
+                    rule.first_line_indent_pt,
+                    0.1,
+                )
             )
         if rule.paragraph_borders is not None:
             checks.append(
@@ -376,12 +395,16 @@ class DocxFormatEngine:
                 paragraph_format.alignment = NAME_TO_ALIGNMENT[rule.alignment]
             if fix_layout and rule.line_spacing is not None:
                 paragraph_format.line_spacing = rule.line_spacing
+            if fix_layout and rule.line_spacing_pt is not None:
+                paragraph_format.line_spacing = Pt(rule.line_spacing_pt)
             if fix_layout and rule.space_before_pt is not None:
                 paragraph_format.space_before = Pt(rule.space_before_pt)
             if fix_layout and rule.space_after_pt is not None:
                 paragraph_format.space_after = Pt(rule.space_after_pt)
             if fix_layout and rule.first_line_indent_chars is not None:
                 self._set_first_line_indent_chars(paragraph, rule.first_line_indent_chars)
+            if fix_layout and rule.first_line_indent_pt is not None:
+                paragraph_format.first_line_indent = Pt(rule.first_line_indent_pt)
             if fix_layout and rule.paragraph_borders is False:
                 remove_paragraph_borders(paragraph)
             if fix_layout:

@@ -73,9 +73,11 @@ class ParagraphRule:
     italic: bool | None = None
     alignment: str | None = None
     line_spacing: float | None = None
+    line_spacing_pt: float | None = None
     space_before_pt: float | None = None
     space_after_pt: float | None = None
     first_line_indent_chars: float | None = None
+    first_line_indent_pt: float | None = None
     paragraph_borders: bool | None = None
     keep_with_next: bool | None = None
     keep_together: bool | None = None

@@ -1,0 +1,195 @@
+{
+  "schema_version": "1.0",
+  "id": "acm-word-submission-2026-partial",
+  "name": "ACM Word Submission Template 2026 Snapshot Verified Rules",
+  "version": "2026.07.29-partial.2",
+  "source": {
+    "type": "catalog_template",
+    "status": "verified_partial",
+    "catalog_template_id": "acm-word-submission-2026",
+    "publisher": "Association for Computing Machinery",
+    "publication": "ACM Conferences and Journals using the Word Submission Template",
+    "reviewed_on": "2026-07-29",
+    "note": "Only deterministic Word style and structural rules are executed. Venue overrides and TAPS validation remain manual.",
+    "official_sources": [
+      "https://www.acm.org/publications/authors/submissions",
+      "https://www.acm.org/binaries/content/assets/publications/taps/acm_submission_template.docx",
+      "https://authors.acm.org/binaries/content/assets/publications/taps/acm_layout_submission_template.pdf"
+    ]
+  },
+  "paragraphs": [
+    {
+      "id": "acm-title",
+      "label": "ACM document title",
+      "selector": {"style_names": ["Title_document"]},
+      "font_ascii": "Linux Biolinum O",
+      "font_size_pt": 12.0,
+      "font_color_hex": "000000",
+      "bold": true,
+      "alignment": "left",
+      "line_spacing_pt": 18.0,
+      "space_after_pt": 0.0
+    },
+    {
+      "id": "acm-abstract",
+      "label": "ACM abstract",
+      "selector": {"style_names": ["Abstract"]},
+      "font_ascii": "Linux Libertine O",
+      "font_size_pt": 8.0,
+      "font_color_hex": "000000",
+      "alignment": "justify",
+      "line_spacing_pt": 12.0,
+      "space_before_pt": 10.0,
+      "space_after_pt": 0.0
+    },
+    {
+      "id": "acm-head1",
+      "label": "ACM level-one heading",
+      "selector": {"style_names": ["Head1"]},
+      "font_ascii": "Linux Biolinum O",
+      "font_size_pt": 9.0,
+      "font_color_hex": "000000",
+      "bold": true,
+      "alignment": "left",
+      "line_spacing_pt": 11.25,
+      "space_before_pt": 16.0,
+      "space_after_pt": 3.0
+    },
+    {
+      "id": "acm-head2",
+      "label": "ACM level-two heading",
+      "selector": {"style_names": ["Head2"]},
+      "font_ascii": "Linux Biolinum O",
+      "font_size_pt": 9.0,
+      "font_color_hex": "000000",
+      "bold": true,
+      "alignment": "left",
+      "line_spacing_pt": 11.25,
+      "space_before_pt": 12.0,
+      "space_after_pt": 3.0
+    },
+    {
+      "id": "acm-head3",
+      "label": "ACM level-three heading",
+      "selector": {"style_names": ["Head3"]},
+      "font_ascii": "Linux Biolinum O",
+      "font_size_pt": 9.0,
+      "font_color_hex": "000000",
+      "bold": false,
+      "italic": true,
+      "alignment": "justify",
+      "line_spacing_pt": 11.25,
+      "space_before_pt": 12.0,
+      "space_after_pt": 3.0,
+      "keep_with_next": true
+    },
+    {
+      "id": "acm-body",
+      "label": "ACM body paragraphs",
+      "selector": {"style_names": ["Para", "ParaContinue"]},
+      "font_ascii": "Linux Libertine O",
+      "font_size_pt": 9.0,
+      "font_color_hex": "000000",
+      "alignment": "justify",
+      "line_spacing_pt": 13.5,
+      "space_after_pt": 0.0,
+      "first_line_indent_pt": 12.0
+    },
+    {
+      "id": "acm-post-heading-body",
+      "label": "ACM first paragraph after a heading",
+      "selector": {"style_names": ["PostHeadPara"]},
+      "font_ascii": "Linux Libertine O",
+      "font_size_pt": 9.0,
+      "font_color_hex": "000000",
+      "alignment": "justify",
+      "line_spacing_pt": 13.5,
+      "space_after_pt": 0.0,
+      "first_line_indent_pt": 0.0
+    },
+    {
+      "id": "acm-figure-caption",
+      "label": "ACM figure caption",
+      "selector": {"style_names": ["FigureCaption"]},
+      "font_ascii": "Linux Biolinum O",
+      "font_size_pt": 8.0,
+      "font_color_hex": "000000",
+      "alignment": "center",
+      "line_spacing_pt": 10.0,
+      "space_before_pt": 3.0,
+      "space_after_pt": 9.0,
+      "keep_with_next": true
+    },
+    {
+      "id": "acm-table-caption",
+      "label": "ACM table caption",
+      "selector": {"style_names": ["TableCaption"]},
+      "font_ascii": "Linux Biolinum O",
+      "font_size_pt": 8.0,
+      "font_color_hex": "000000",
+      "alignment": "center",
+      "line_spacing_pt": 10.0,
+      "space_before_pt": 9.0,
+      "space_after_pt": 6.0,
+      "keep_with_next": true
+    },
+    {
+      "id": "acm-display-formula",
+      "label": "ACM display formula",
+      "selector": {"style_names": ["DisplayFormula", "DisplayFormulaUnnum"]},
+      "font_ascii": "Linux Libertine O",
+      "font_size_pt": 9.0,
+      "font_color_hex": "000000",
+      "alignment": "center",
+      "line_spacing_pt": 13.5,
+      "space_before_pt": 6.0,
+      "space_after_pt": 9.0
+    },
+    {
+      "id": "acm-reference-head",
+      "label": "ACM reference heading",
+      "selector": {"style_names": ["ReferenceHead"]},
+      "font_ascii": "Linux Biolinum O",
+      "font_size_pt": 9.0,
+      "font_color_hex": "000000",
+      "bold": true,
+      "alignment": "left",
+      "line_spacing_pt": 11.25,
+      "space_before_pt": 15.0,
+      "space_after_pt": 3.0,
+      "keep_with_next": true
+    },
+    {
+      "id": "acm-bibliography",
+      "label": "ACM bibliography entry",
+      "selector": {"style_names": ["Bib_entry"]},
+      "font_ascii": "Linux Libertine O",
+      "font_size_pt": 7.0,
+      "font_color_hex": "000000",
+      "alignment": "justify",
+      "line_spacing_pt": 8.4,
+      "space_after_pt": 3.0,
+      "widow_control": false
+    }
+  ],
+  "structures": [
+    {
+      "id": "acm-figures",
+      "label": "ACM figure captions",
+      "kind": "figure_caption",
+      "position": "below",
+      "numbering": "continuous_arabic",
+      "start_at": 1,
+      "severity": "error"
+    },
+    {
+      "id": "acm-tables",
+      "label": "ACM table captions",
+      "kind": "table_caption",
+      "position": "above",
+      "numbering": "continuous_arabic",
+      "start_at": 1,
+      "severity": "error"
+    }
+  ]
+}

@@ -123,6 +123,24 @@ def validate_rule_pack(rule_pack: FormatRulePack) -> None:
         seen.add(rule.id)
         if not rule.selector.style_names and not rule.selector.text_pattern:
             raise ValueError(f"Paragraph rule {rule.id!r} has no selector")
+        if rule.line_spacing is not None and rule.line_spacing_pt is not None:
+            raise ValueError("line_spacing and line_spacing_pt are mutually exclusive")
+        if (
+            rule.first_line_indent_chars is not None
+            and rule.first_line_indent_pt is not None
+        ):
+            raise ValueError(
+                "first_line_indent_chars and first_line_indent_pt are mutually exclusive"
+            )
+        for field_name in ("line_spacing_pt", "first_line_indent_pt"):
+            value = getattr(rule, field_name)
+            if value is not None and (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or value < 0
+                or value > 200
+            ):
+                raise ValueError(f"{field_name} must be between 0 and 200")
     table_ids: set[str] = set()
     all_geometry_count = 0
     for rule in rule_pack.tables:

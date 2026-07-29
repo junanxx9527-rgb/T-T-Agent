@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "template_id": "ustc-undergraduate-thesis-2025",
+  "classification": {
+    "region": "domestic",
+    "document_kind": "degree_thesis",
+    "level": "undergraduate",
+    "institution": "中国科学技术大学",
+    "version": "2025"
+  },
+  "evidence": {
+    "authority": "official_quality_standard",
+    "reviewed_on": "2026-07-29",
+    "historical_sample_sha256": "7E279463CED6C220C11AC689A439177F54644616D26D5AA326039EFFF7377AEC"
+  },
+  "executable_checks": [
+    "a4_page",
+    "heading_1_to_3_typography_color_alignment_and_chapter_page_break",
+    "named_body_and_caption_style_typography",
+    "figure_table_equation_number_position"
+  ],
+  "manual_checks": [
+    "exact_20_point_line_spacing",
+    "continuous_or_chapter_numbering_choice",
+    "front_matter_order_header_text_and_page_number_start",
+    "gbt_7714_citation_system_semantics"
+  ],
+  "notes": [
+    "当前规则以 2025 质量标准为唯一活动规范。",
+    "2021 Word 样例只记录为历史证据，不用于覆盖 2025 标准。",
+    "活动规则显式使用黑色标题和题注，避免 Office 默认 Heading/Caption 强调色污染论文版式。"
+  ]
+}

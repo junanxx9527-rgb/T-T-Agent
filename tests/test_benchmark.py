@@ -7,6 +7,7 @@ from pathlib import Path
 
 from examples.create_figure_layout_demo import _create_document, _rules
 from tt_agent.benchmark import run_benchmark
+from tt_agent.holdout import HoldoutAnnotationManager
 from tt_agent.rules import save_rule_pack
 
 
@@ -32,6 +33,10 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(1.0, report["summary"]["detection_precision"])
         self.assertEqual(1.0, report["summary"]["detection_recall"])
         self.assertEqual(0, report["summary"]["post_fix_residual_count"])
+        self.assertEqual(2, report["summary"]["autofixable_issue_count"])
+        self.assertEqual(0, report["summary"]["autofixable_post_fix_residual_count"])
+        self.assertEqual(1.0, report["summary"]["autofixable_repair_rate"])
+        self.assertEqual(0, report["summary"]["manual_blocker_count"])
         self.assertTrue(report["cases"][0]["source_unchanged"])
         self.assertTrue(report["cases"][0]["content_preserved"])
         self.assertTrue((self.work / "result" / "report.md").is_file())
@@ -58,26 +63,38 @@ class BenchmarkTests(unittest.TestCase):
         rules = self.work / "official-rules.json"
         _create_document(source)
         save_rule_pack(_rules(), rules)
-        payload = json.loads(
-            self._manifest(
-                {
-                    "figure_layout.alignment": 1,
-                    "figure_layout.width": 1,
-                }
-            ).read_text()
+        manager = HoldoutAnnotationManager()
+        workspace = self.work / "annotation"
+        manager.initialize(
+            source,
+            rules,
+            workspace,
+            case_id="journal-sample-001",
+            label="真实样本 001",
+            categories=["figure_layout"],
+            claim_boundary="仅用于测试冻结留出协议",
         )
-        payload["corpus_class"] = "independent_holdout"
-        case = payload["cases"][0]
-        case.pop("builder")
-        case["source"] = source.name
-        case["rules"] = rules.name
+        for code in ("figure_layout.width", "figure_layout.alignment"):
+            manager.add_annotation(
+                workspace,
+                code=code,
+                category="figure_layout",
+                expected_outcome="fixed",
+                location={"figure_index": 0},
+            )
         manifest = self.work / "holdout.json"
-        manifest.write_text(json.dumps(payload), encoding="utf-8")
+        manager.freeze(workspace, manifest)
 
         report = run_benchmark(manifest, self.work / "holdout-result")
 
         self.assertEqual("passed", report["status"])
         self.assertEqual("independent_holdout", report["corpus_class"])
+        self.assertEqual(1, report["summary"]["issue_level_case_count"])
+        self.assertEqual(2, report["summary"]["matched_annotation_count"])
+        self.assertEqual(64, len(report["manifest_sha256"]))
+        self.assertEqual(
+            1, len(report["frozen_annotation_evidence"])
+        )
 
     def test_independent_holdout_rejects_generated_builder(self) -> None:
         payload = json.loads(self._manifest({"figure_layout.width": 1}).read_text())
@@ -87,6 +104,36 @@ class BenchmarkTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "不能使用项目内 builder"):
             run_benchmark(manifest, self.work / "fake-holdout-result")
+
+    def test_template_profile_supports_clean_fixture_variant(self) -> None:
+        payload = {
+            "schema_version": "1.0",
+            "id": "clean-template-profile",
+            "name": "Clean template profile",
+            "corpus_class": "development_fixture",
+            "claim_boundary": "Only verifies fixture routing",
+            "cases": [
+                {
+                    "id": "acm-clean",
+                    "label": "ACM clean fixture",
+                    "builder": "examples.create_international_template_fixture",
+                    "builder_kind": "template_profile",
+                    "fixture_variant": "clean",
+                    "template_id": "acm-word-submission-2026",
+                    "categories": ["paragraph", "typography", "structure"],
+                    "content_policy": "preserve",
+                    "expected_issue_codes": {},
+                    "expected_categories": {},
+                }
+            ],
+        }
+        manifest = self.work / "clean-template-profile.json"
+        manifest.write_text(json.dumps(payload), encoding="utf-8")
+
+        report = run_benchmark(manifest, self.work / "clean-template-result")
+
+        self.assertEqual("passed", report["status"])
+        self.assertEqual(0, report["summary"]["false_positive_count"])
 
     def _manifest(self, expected_codes: dict[str, int]) -> Path:
         path = self.work / f"manifest-{len(list(self.work.glob('manifest-*.json')))}.json"

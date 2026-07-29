@@ -25,6 +25,11 @@ include = ["tt_agent*"]
 tt_agent = [
     "template_data/*.json",
     "template_data/rules/*.json",
+    "template_data/domestic/*.json",
+    "template_data/domestic/journals/*/*/*.json",
+    "template_data/domestic/degree-theses/*/*/*.json",
+    "template_data/international/*.json",
+    "template_data/international/publishers/*/*/*.json",
     "web_dist/*.html",
     "web_dist/assets/*",
 ]

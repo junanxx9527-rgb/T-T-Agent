@@ -11,6 +11,7 @@ from .doctor import collect_doctor_report, format_doctor_report, write_doctor_re
 from .editor_bridge import get_active_document, open_document_in_editor
 from .evidence_synthesis import EvidenceSynthesisManager
 from .engine import DocxFormatEngine
+from .holdout import HoldoutAnnotationManager
 from .learner import learn_from_reference_docx
 from .language import LanguageReviewManager
 from .language_model import LanguageModelRequestManager
@@ -91,6 +92,82 @@ def build_parser() -> argparse.ArgumentParser:
     )
     benchmark.add_argument("manifest", type=Path)
     benchmark.add_argument("--output", type=Path, required=True)
+
+    holdout = subparsers.add_parser(
+        "holdout",
+        help="Create and freeze private issue-level holdout annotations",
+    )
+    holdout_commands = holdout.add_subparsers(
+        dest="holdout_command", required=True
+    )
+    holdout_init = holdout_commands.add_parser(
+        "init", help="Create a text-free local annotation workspace"
+    )
+    holdout_init.add_argument("document", type=Path)
+    holdout_init.add_argument("--rules", type=Path, required=True)
+    holdout_init.add_argument("--workspace", type=Path, required=True)
+    holdout_init.add_argument("--id", required=True)
+    holdout_init.add_argument("--label", required=True)
+    holdout_init.add_argument(
+        "--category",
+        action="append",
+        required=True,
+        help="Inspection category; repeat for multiple categories",
+    )
+    holdout_init.add_argument(
+        "--claim-boundary",
+        default="仅代表该冻结清单中的真实文档、规则版本与人工问题级标注。",
+    )
+    holdout_add = holdout_commands.add_parser(
+        "add", help="Add one blind issue annotation using 1-based locations"
+    )
+    holdout_add.add_argument("--workspace", type=Path, required=True)
+    holdout_add.add_argument("--code", required=True)
+    holdout_add.add_argument("--category", required=True)
+    holdout_add.add_argument(
+        "--outcome", choices=("fixed", "manual"), required=True
+    )
+    for name in (
+        "paragraph",
+        "run",
+        "section",
+        "table",
+        "row",
+        "cell",
+        "figure",
+        "block",
+    ):
+        holdout_add.add_argument(f"--{name}", type=int)
+    holdout_add.add_argument("--note", default="")
+    holdout_remove = holdout_commands.add_parser(
+        "remove", help="Remove one draft annotation"
+    )
+    holdout_remove.add_argument("--workspace", type=Path, required=True)
+    holdout_remove.add_argument("--annotation", required=True)
+    holdout_status = holdout_commands.add_parser(
+        "status", help="Verify source, rules, map, and annotation state"
+    )
+    holdout_status.add_argument("--workspace", type=Path, required=True)
+    holdout_freeze = holdout_commands.add_parser(
+        "freeze", help="Freeze annotations and write an independent manifest"
+    )
+    holdout_freeze.add_argument("--workspace", type=Path, required=True)
+    holdout_freeze.add_argument("--manifest", type=Path, required=True)
+    holdout_freeze.add_argument(
+        "--confirm-clean",
+        action="store_true",
+        help="Explicitly confirm a zero-issue real document",
+    )
+    holdout_combine = holdout_commands.add_parser(
+        "combine", help="Combine frozen single-case manifests into one suite"
+    )
+    holdout_combine.add_argument(
+        "--manifest", type=Path, action="append", required=True
+    )
+    holdout_combine.add_argument("--output", type=Path, required=True)
+    holdout_combine.add_argument("--id", required=True)
+    holdout_combine.add_argument("--name", required=True)
+    holdout_combine.add_argument("--claim-boundary", required=True)
 
     doctor = subparsers.add_parser("doctor", help="Check local desktop and editor capabilities")
     doctor.add_argument("--workspace", type=Path, default=Path.cwd())
@@ -436,6 +513,52 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Benchmark report: {Path(args.output).resolve() / 'report.md'}")
             return 0 if report["status"] == "passed" else 2
 
+        if args.command == "holdout":
+            manager = HoldoutAnnotationManager()
+            if args.holdout_command == "init":
+                payload = manager.initialize(
+                    args.document,
+                    args.rules,
+                    args.workspace,
+                    case_id=args.id,
+                    label=args.label,
+                    categories=args.category,
+                    claim_boundary=args.claim_boundary,
+                )
+            elif args.holdout_command == "add":
+                payload = manager.add_annotation(
+                    args.workspace,
+                    code=args.code,
+                    category=args.category,
+                    expected_outcome=args.outcome,
+                    location=_holdout_location(args),
+                    note=args.note,
+                )
+            elif args.holdout_command == "remove":
+                payload = manager.remove_annotation(
+                    args.workspace, args.annotation
+                )
+            elif args.holdout_command == "status":
+                payload = manager.status(args.workspace)
+            elif args.holdout_command == "freeze":
+                payload = manager.freeze(
+                    args.workspace,
+                    args.manifest,
+                    confirm_clean=args.confirm_clean,
+                )
+            elif args.holdout_command == "combine":
+                payload = manager.combine(
+                    args.manifest,
+                    args.output,
+                    suite_id=args.id,
+                    name=args.name,
+                    claim_boundary=args.claim_boundary,
+                )
+            else:
+                return 2
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+            return 0
+
         if args.command == "doctor":
             report = collect_doctor_report(args.workspace)
             if args.output:
@@ -763,3 +886,24 @@ def _write_json(path: Path, payload: dict) -> None:
 def _slug(value: str) -> str:
     cleaned = "-".join(value.lower().split())
     return "".join(character for character in cleaned if character.isalnum() or character == "-")
+
+
+def _holdout_location(args: argparse.Namespace) -> dict[str, int]:
+    mapping = {
+        "paragraph": "paragraph_index",
+        "run": "run_index",
+        "section": "section_index",
+        "table": "table_index",
+        "row": "row_index",
+        "cell": "cell_index",
+        "figure": "figure_index",
+        "block": "block_index",
+    }
+    location = {}
+    for argument, field in mapping.items():
+        value = getattr(args, argument)
+        if value is not None:
+            if value < 1:
+                raise ValueError(f"--{argument} 必须是从 1 开始的正整数")
+            location[field] = value - 1
+    return location

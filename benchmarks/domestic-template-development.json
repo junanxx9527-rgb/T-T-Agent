@@ -1,0 +1,178 @@
+{
+  "schema_version": "1.0",
+  "id": "domestic-template-development",
+  "name": "T-T Agent 国内模板首批开发回测",
+  "corpus_class": "development_fixture",
+  "claim_boundary": "样稿由项目内程序生成，只验证首批规则的确定性检出、修复和不确定项拦截；不能用于声明真实跨期刊或跨学校准确率达到 96%。",
+  "cases": [
+    {
+      "id": "fcs-2025",
+      "label": "FCS 2025 已支持结构与三线表澄清",
+      "builder": "examples.create_domestic_template_fixture",
+      "builder_kind": "template_profile",
+      "template_id": "hep-fcs-word-2025",
+      "categories": ["table", "structure", "equation_layout"],
+      "allow_structure_changes": true,
+      "allow_equation_layout_changes": true,
+      "content_policy": "authorized_structure",
+      "required_final_text": ["Figure 1 Deterministic response", "(1)"],
+      "forbidden_final_text": ["Figure 4", "(7)"],
+      "expected_final_issue_count": 4,
+      "expected_issue_codes": {
+        "equation_layout.center_right": 1,
+        "structure.equation_number.numbering": 1,
+        "structure.figure_caption.numbering": 1,
+        "table.three_line.bottom_border_pt.unspecified": 1,
+        "table.three_line.header_bottom_border_pt.unspecified": 1,
+        "table.three_line.header_rows.unspecified": 1,
+        "table.three_line.top_border_pt.unspecified": 1
+      },
+      "expected_categories": {
+        "equation_layout": 1,
+        "structure": 2,
+        "table": 4
+      }
+    },
+    {
+      "id": "jeit-2026",
+      "label": "《电子与信息学报》2026 正文、题注与三线表澄清",
+      "builder": "examples.create_domestic_template_fixture",
+      "builder_kind": "template_profile",
+      "template_id": "jeit-submission-2026",
+      "categories": ["paragraph", "typography", "table", "structure"],
+      "allow_structure_changes": true,
+      "content_policy": "authorized_structure",
+      "required_final_text": ["图 1 确定性响应", "表 1 格式回归结果"],
+      "forbidden_final_text": ["图 4", "表 5"],
+      "expected_final_issue_count": 4,
+      "expected_issue_codes": {
+        "paragraph.alignment": 1,
+        "run.font_ascii": 1,
+        "run.font_size_pt": 1,
+        "structure.figure_caption.numbering": 1,
+        "structure.table_caption.numbering": 1,
+        "table.three_line.bottom_border_pt.unspecified": 1,
+        "table.three_line.header_bottom_border_pt.unspecified": 1,
+        "table.three_line.header_rows.unspecified": 1,
+        "table.three_line.top_border_pt.unspecified": 1
+      },
+      "expected_categories": {
+        "paragraph": 1,
+        "structure": 2,
+        "table": 4,
+        "typography": 2
+      }
+    },
+    {
+      "id": "sjtu-graduate-2025",
+      "label": "上海交通大学研究生学位论文 2025 页面与标题",
+      "builder": "examples.create_domestic_template_fixture",
+      "builder_kind": "template_profile",
+      "template_id": "sjtu-graduate-thesis-2025",
+      "categories": ["page", "paragraph", "typography", "equation_layout"],
+      "allow_equation_layout_changes": true,
+      "content_policy": "authorized_structure",
+      "required_final_text": ["第1章 格式回归", "(1)"],
+      "forbidden_final_text": ["不应出现的文本"],
+      "expected_issue_codes": {
+        "equation_layout.center_right": 1,
+        "page.bottom_margin": 1,
+        "page.left_margin": 1,
+        "page.page_height": 1,
+        "page.page_width": 1,
+        "page.right_margin": 1,
+        "page.top_margin": 1,
+        "paragraph.alignment": 3,
+        "paragraph.page_break_before": 1,
+        "run.bold": 3,
+        "run.font_ascii": 3,
+        "run.font_color_hex": 5,
+        "run.font_east_asia": 3,
+        "run.font_size_pt": 3
+      },
+      "expected_categories": {
+        "equation_layout": 1,
+        "page": 6,
+        "paragraph": 4,
+        "typography": 17
+      }
+    },
+    {
+      "id": "ustc-undergraduate-2025",
+      "label": "中国科学技术大学本科毕业论文 2025 页面、标题、正文与题注",
+      "builder": "examples.create_domestic_template_fixture",
+      "builder_kind": "template_profile",
+      "template_id": "ustc-undergraduate-thesis-2025",
+      "categories": ["page", "paragraph", "typography", "equation_layout"],
+      "allow_equation_layout_changes": true,
+      "content_policy": "authorized_structure",
+      "required_final_text": ["第1章 格式回归", "这是用于检查排版能力的非真实论文正文", "(1)"],
+      "forbidden_final_text": ["不应出现的文本"],
+      "expected_issue_codes": {
+        "equation_layout.center_right": 1,
+        "page.page_height": 1,
+        "page.page_width": 1,
+        "paragraph.alignment": 6,
+        "paragraph.page_break_before": 1,
+        "run.font_ascii": 6,
+        "run.font_color_hex": 5,
+        "run.font_east_asia": 3,
+        "run.font_size_pt": 6
+      },
+      "expected_categories": {
+        "equation_layout": 1,
+        "page": 2,
+        "paragraph": 7,
+        "typography": 20
+      }
+    },
+    {
+      "id": "fcs-2025-clean",
+      "label": "FCS 2025 合规样稿零误报",
+      "builder": "examples.create_domestic_template_fixture",
+      "builder_kind": "template_profile",
+      "fixture_variant": "clean",
+      "template_id": "hep-fcs-word-2025",
+      "categories": ["table", "structure", "equation_layout"],
+      "content_policy": "preserve",
+      "expected_issue_codes": {},
+      "expected_categories": {}
+    },
+    {
+      "id": "jeit-2026-clean",
+      "label": "《电子与信息学报》2026 合规正文零误报",
+      "builder": "examples.create_domestic_template_fixture",
+      "builder_kind": "template_profile",
+      "fixture_variant": "clean",
+      "template_id": "jeit-submission-2026",
+      "categories": ["paragraph", "typography", "table", "structure"],
+      "content_policy": "preserve",
+      "expected_issue_codes": {},
+      "expected_categories": {}
+    },
+    {
+      "id": "sjtu-graduate-2025-clean",
+      "label": "上海交通大学研究生论文 2025 合规样稿零误报",
+      "builder": "examples.create_domestic_template_fixture",
+      "builder_kind": "template_profile",
+      "fixture_variant": "clean",
+      "template_id": "sjtu-graduate-thesis-2025",
+      "categories": ["page", "paragraph", "typography"],
+      "content_policy": "preserve",
+      "expected_issue_codes": {},
+      "expected_categories": {}
+    },
+    {
+      "id": "ustc-undergraduate-2025-clean",
+      "label": "中国科学技术大学本科论文 2025 合规样稿零误报",
+      "builder": "examples.create_domestic_template_fixture",
+      "builder_kind": "template_profile",
+      "fixture_variant": "clean",
+      "template_id": "ustc-undergraduate-thesis-2025",
+      "categories": ["page", "paragraph", "typography"],
+      "content_policy": "preserve",
+      "expected_issue_codes": {},
+      "expected_categories": {}
+    }
+  ]
+}

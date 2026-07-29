@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0",
+  "id": "ustc-undergraduate-thesis-2025-partial",
+  "name": "中国科学技术大学本科毕业论文 2025 已核验规则",
+  "version": "2025.0.0-partial.1",
+  "source": {
+    "type": "catalog_template",
+    "status": "verified_partial",
+    "catalog_template_id": "ustc-undergraduate-thesis-2025",
+    "publisher": "中国科学技术大学教务处",
+    "publication": "中国科学技术大学本科毕业论文（设计）",
+    "reviewed_on": "2026-07-29",
+    "note": "精确 20 磅行距和编号体系二选一尚不能无歧义自动执行。",
+    "official_sources": [
+      "https://www.teach.ustc.edu.cn/wp-content/uploads/2025/09/%E6%95%99%E5%AD%97202532%E5%8F%B7-%E4%B8%AD%E5%9B%BD%E7%A7%91%E5%AD%A6%E6%8A%80%E6%9C%AF%E5%A4%A7%E5%AD%A6%E6%9C%AC%E7%A7%91%E6%AF%95%E4%B8%9A%E8%AE%BA%E6%96%87%EF%BC%88%E8%AE%BE%E8%AE%A1%EF%BC%89%E8%B4%A8%E9%87%8F%E6%A0%87%E5%87%86%EF%BC%88%E8%AF%95%E8%A1%8C%EF%BC%89.pdf"
+    ]
+  },
+  "page": {
+    "width_cm": 21.0,
+    "height_cm": 29.7
+  },
+  "paragraphs": [
+    {
+      "id": "ustc-heading-1",
+      "label": "中科大章标题",
+      "selector": {
+        "style_names": ["标题 1", "Heading 1"]
+      },
+      "font_ascii": "Times New Roman",
+      "font_east_asia": "黑体",
+      "font_size_pt": 16.0,
+      "font_color_hex": "000000",
+      "alignment": "center",
+      "page_break_before": true
+    },
+    {
+      "id": "ustc-heading-2",
+      "label": "中科大节标题",
+      "selector": {
+        "style_names": ["标题 2", "Heading 2"]
+      },
+      "font_ascii": "Times New Roman",
+      "font_east_asia": "黑体",
+      "font_size_pt": 15.0,
+      "font_color_hex": "000000",
+      "alignment": "left"
+    },
+    {
+      "id": "ustc-heading-3",
+      "label": "中科大小节标题",
+      "selector": {
+        "style_names": ["标题 3", "Heading 3"]
+      },
+      "font_ascii": "Times New Roman",
+      "font_east_asia": "黑体",
+      "font_size_pt": 14.0,
+      "font_color_hex": "000000",
+      "alignment": "left"
+    },
+    {
+      "id": "ustc-body",
+      "label": "中科大正文",
+      "selector": {
+        "style_names": ["正文", "Body Text"]
+      },
+      "font_ascii": "Times New Roman",
+      "font_east_asia": "宋体",
+      "font_size_pt": 12.0,
+      "alignment": "justify"
+    },
+    {
+      "id": "ustc-caption",
+      "label": "中科大图表题注",
+      "selector": {
+        "style_names": ["题注", "Caption"]
+      },
+      "font_ascii": "Times New Roman",
+      "font_east_asia": "宋体",
+      "font_size_pt": 12.0,
+      "font_color_hex": "000000",
+      "alignment": "center"
+    }
+  ],
+  "structures": [
+    {
+      "id": "ustc-figures",
+      "label": "中科大图题位置",
+      "kind": "figure_caption",
+      "position": "below",
+      "severity": "error"
+    },
+    {
+      "id": "ustc-tables",
+      "label": "中科大表题位置",
+      "kind": "table_caption",
+      "position": "above",
+      "severity": "error"
+    },
+    {
+      "id": "ustc-equations",
+      "label": "中科大公式编号位置",
+      "kind": "equation_number",
+      "position": "right",
+      "severity": "error"
+    }
+  ]
+}

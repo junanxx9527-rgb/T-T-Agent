@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "template_id": "jeit-submission-2026",
+  "classification": {
+    "region": "domestic",
+    "document_kind": "journal_article",
+    "discipline": "electronic-information",
+    "publication": "电子与信息学报",
+    "version": "2026-07"
+  },
+  "evidence": {
+    "authority": "official_author_guidelines_and_current_notice",
+    "reviewed_on": "2026-07-29",
+    "downloaded_artifact_sha256": "50364C8A95EA041DFFDCD856F5EB5E52BCE78882DF0F35D18C673326A327F8AB",
+    "validation_samples": [
+      "https://jeit.ac.cn/cn/article/pdf/preview/10.11999/JEIT240051.pdf",
+      "https://jeit.ac.cn/cn/article/pdf/preview/10.11999/JEIT240012.pdf",
+      "https://jeit.ac.cn/cn/article/pdf/preview/10.11999/JEIT240987.pdf"
+    ]
+  },
+  "executable_checks": [
+    "body_font_size_and_alignment_for_named_body_styles",
+    "figure_and_table_caption_position_and_numbering",
+    "three_line_table_requirement_with_clarification"
+  ],
+  "manual_checks": [
+    "mixed_language_exact_line_spacing",
+    "double_blind_identity_removal",
+    "figure_resolution_vector_format_and_line_width",
+    "formula_variable_typography",
+    "reference_count_recency_and_bilingual_semantics"
+  ],
+  "notes": [
+    "活动规则同时依据 2025 投稿须知和 2026-07-06 官网通知。",
+    "旧版作者身份限制未写入当前规则，避免把已变化要求继续执行。"
+  ]
+}

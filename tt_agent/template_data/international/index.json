@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.0",
+  "title": "International Academic Format Knowledge Catalog",
+  "reviewed_on": "2026-07-29",
+  "principle": "Publisher families are reusable base layers; publication and article-type overrides must remain explicit.",
+  "groups": [
+    {
+      "id": "publishers",
+      "label": "Publisher format families",
+      "path": "publishers",
+      "classification": ["publisher", "workflow", "snapshot"]
+    },
+    {
+      "id": "publications",
+      "label": "Publication-specific overrides",
+      "path": "publications",
+      "classification": ["discipline", "publication", "article type", "version"]
+    }
+  ],
+  "active_profiles": [
+    "publishers/acm/word-submission-2026"
+  ],
+  "existing_publication_profiles": [
+    "ieee-tqe-v4"
+  ],
+  "candidate_queue": [
+    {
+      "publication": "IEEE Transactions on Software Engineering",
+      "publisher": "IEEE Computer Society",
+      "status": "official_journal_and_common_author_rules_confirmed_specific_override_pending",
+      "official_url": "https://www.computer.org/digital-library/journals/ts/cfp-ieee-transactions-on-software-engineering"
+    },
+    {
+      "publication": "IEEE Transactions on Pattern Analysis and Machine Intelligence",
+      "publisher": "IEEE Computer Society",
+      "status": "official_journal_page_confirmed_specific_override_pending",
+      "official_url": "https://www.computer.org/csdl/journal/tp/write-for-us/15083"
+    },
+    {
+      "publication": "Sensors",
+      "publisher": "MDPI",
+      "status": "official_optional_word_template_confirmed_artifact_access_pending",
+      "official_url": "https://www.mdpi.com/journal/Sensors/instructions"
+    },
+    {
+      "publication": "Information Sciences",
+      "publisher": "Elsevier",
+      "status": "official_journal_confirmed_guide_extraction_pending",
+      "official_url": "https://www.sciencedirect.com/journal/information-sciences/publish/guide-for-authors"
+    },
+    {
+      "publication": "Nature Communications",
+      "publisher": "Springer Nature",
+      "status": "official_submission_policy_pending_rule_boundary_review",
+      "official_url": "https://www.nature.com/ncomms/submit"
+    },
+    {
+      "publication": "Expert Systems",
+      "publisher": "Wiley",
+      "status": "official_author_guidelines_pending_rule_extraction",
+      "official_url": "https://onlinelibrary.wiley.com/page/journal/14680394/homepage/forauthors.html"
+    }
+  ]
+}

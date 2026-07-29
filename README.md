@@ -49,9 +49,13 @@ adapters over the same inspection and repair APIs.
 On this machine, double-click `启动-T-T-Agent.cmd`, or run:
 
 ```powershell
-python -m pip install -e .
-python -m tt_agent workspace
+.\.venv\Scripts\python.exe -m tt_agent workspace
 ```
+
+The launcher prefers the project `.venv`, which contains the Windows
+`pywebview` dependency. Recreate the source environment with
+`python -m venv .venv` and `.\.venv\Scripts\python.exe -m pip install -e ".[test]"`
+when dependencies change.
 
 The React/WebView2 workspace uses conversation as its primary interaction and keeps
 the format, research, and language surfaces as precise execution and audit views.
@@ -107,7 +111,7 @@ then compares the packaged executable hash after extraction. See
 Source installations can run the same environment check directly:
 
 ```powershell
-python -m tt_agent doctor --output output/doctor/doctor.json
+.\.venv\Scripts\python.exe -m tt_agent doctor --output output/doctor/doctor.json
 ```
 
 The desktop document row also has an `活动文档` menu for importing the saved
@@ -127,23 +131,25 @@ current editor-integration boundary.
 
 ## Publication template catalog
 
-Catalog entries retain official source URLs, review dates, aliases, supported rules,
-and unsupported requirements. Search results never silently treat a broad alias as a
-generic publication template:
+Catalog entries retain official source URLs, evidence hashes, classifications, review
+dates, supported rules, and unsupported requirements. Search results never silently
+treat a broad ranking or alias as a generic publication template:
 
 ```powershell
 python -m tt_agent templates list
 python -m tt_agent templates search trans
+python -m tt_agent templates search 本科毕业论文
+python -m tt_agent templates search 电子科学与技术
 python -m tt_agent templates show ieee-tqe-v4
 python -m tt_agent agent start paper.docx `
   --template ieee-tqe-v4 `
   --project output/my-tqe-paper
 ```
 
-The first entry is a deliberately partial IEEE Transactions on Quantum Engineering
-v4 rule pack. It covers figure placement/Arabic numbering, table placement/uppercase
-Roman numbering, and equation numbering; title/author layout, semantic column changes,
-abstract constraints, and references remain explicit manual checks. See
+The catalog now includes four verified-partial domestic profiles: FCS 2025,
+《电子与信息学报》2026、上海交通大学研究生学位论文 2025 and 中国科学技术大学
+本科毕业论文 2025. IEEE TQE v4 remains available as a publication-specific
+international profile. See
 [`docs/TEMPLATE_CATALOG.md`](docs/TEMPLATE_CATALOG.md).
 
 ## Format benchmark
@@ -158,10 +164,15 @@ python -m tt_agent benchmark benchmarks/format-mvp-development.json `
 
 Its stable report is
 [`output/benchmarks/format-mvp-development-current/report.md`](output/benchmarks/format-mvp-development-current/report.md).
+The first domestic profiles have a separate generated regression manifest at
+`benchmarks/domestic-template-development.json`.
 This corpus is explicitly marked `development_fixture`; it cannot support claims
 about arbitrary schools or journals. Private real-paper evaluation uses
-`benchmarks/independent-holdout.example.json` and the workflow documented in
-[`benchmarks/README.md`](benchmarks/README.md).
+the blind annotation and SHA-256 freeze workflow documented in
+[`docs/HOLDOUT_ANNOTATION.md`](docs/HOLDOUT_ANNOTATION.md). Independent
+holdouts are matched by issue code and document location, so a correct code
+reported at the wrong paragraph, table, figure, or section is not counted as
+a true positive.
 
 ## Literature discovery
 

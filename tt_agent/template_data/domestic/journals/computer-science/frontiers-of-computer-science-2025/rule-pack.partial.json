@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0",
+  "id": "hep-fcs-word-2025-partial",
+  "name": "Frontiers of Computer Science 2025 已核验规则",
+  "version": "2025.0.0-partial.1",
+  "source": {
+    "type": "catalog_template",
+    "status": "verified_partial",
+    "catalog_template_id": "hep-fcs-word-2025",
+    "publisher": "Higher Education Press / Springer",
+    "publication": "Frontiers of Computer Science",
+    "reviewed_on": "2026-07-29",
+    "note": "三线表的精确线宽与表头行数没有从当前官方文本中得到唯一答案，因此保留为阻塞式澄清。",
+    "official_sources": [
+      "https://journal.hep.com.cn/fcs/EN/guidelines",
+      "https://journal.hep.com.cn/fcs/EN/download_templates"
+    ]
+  },
+  "tables": [
+    {
+      "id": "fcs-three-line-table",
+      "label": "FCS three-line table",
+      "kind": "three_line",
+      "severity": "error"
+    }
+  ],
+  "structures": [
+    {
+      "id": "fcs-figures",
+      "label": "FCS figure captions",
+      "kind": "figure_caption",
+      "position": "below",
+      "numbering": "continuous_arabic",
+      "start_at": 1,
+      "severity": "error"
+    },
+    {
+      "id": "fcs-equations",
+      "label": "FCS equation numbers",
+      "kind": "equation_number",
+      "position": "right",
+      "numbering": "continuous_arabic",
+      "start_at": 1,
+      "severity": "error"
+    }
+  ]
+}

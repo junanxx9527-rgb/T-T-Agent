@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "template_id": "hep-fcs-word-2025",
+  "classification": {
+    "region": "domestic",
+    "document_kind": "journal_article",
+    "discipline": "computer-science",
+    "publication": "Frontiers of Computer Science",
+    "version": "2025"
+  },
+  "evidence": {
+    "authority": "official_author_guidelines_and_template",
+    "reviewed_on": "2026-07-29",
+    "downloaded_artifact_sha256": "CECCD6114272C640B6943695DD60D0E086623A9FC7B03C745C6D1EB42F375D6C",
+    "validation_samples": [
+      "https://journal.hep.com.cn/fcs/EN/PDF/10.1007/s11704-025-41269-5"
+    ]
+  },
+  "executable_checks": [
+    "figure_caption_position_and_numbering",
+    "equation_number_position_and_numbering",
+    "three_line_table_requirement_with_clarification"
+  ],
+  "manual_checks": [
+    "publication_layout_sections_and_page_geometry",
+    "title_author_affiliation_block",
+    "image_resolution_and_source_files",
+    "abstract_and_reference_semantics"
+  ],
+  "notes": [
+    "官方 Word 文件包含出版排版分节，不将其页面几何直接套用于普通投稿稿件。",
+    "SCI 或分区标签仅用于检索，不是可执行格式规则。"
+  ]
+}
