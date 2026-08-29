@@ -5,12 +5,20 @@ import json
 import sys
 from pathlib import Path
 
+from .academic_knowledge import AcademicKnowledgeBase
 from .agent import AcademicFormatAgent
 from .benchmark import run_benchmark
 from .doctor import collect_doctor_report, format_doctor_report, write_doctor_report
 from .editor_bridge import get_active_document, open_document_in_editor
 from .evidence_synthesis import EvidenceSynthesisManager
 from .engine import DocxFormatEngine
+from .evaluation import (
+    FAILURE_CATEGORIES,
+    ISSUE_CATEGORIES,
+    ISSUE_STATUSES,
+    SEVERITIES,
+    EvaluationManager,
+)
 from .holdout import HoldoutAnnotationManager
 from .learner import learn_from_reference_docx
 from .language import LanguageReviewManager
@@ -18,6 +26,7 @@ from .language_model import LanguageModelRequestManager
 from .memory import LocalRuleMemory
 from .model_gateway import ModelRequestManager
 from .model_merge import ModelRuleMerger, save_merge_report
+from .model_providers import list_provider_profiles
 from .pdf_export import export_pdf
 from .reading import ReadingLibraryManager
 from .requirements import RequirementCompiler, save_compilation_report
@@ -25,6 +34,7 @@ from .research import ResearchManager
 from .research_providers import SUPPORTED_RESEARCH_PROVIDERS
 from .rules import load_rule_pack, save_rule_pack
 from .template_catalog import TemplateCatalog
+from .toc_refresh import refresh_toc_page_numbers
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -86,6 +96,17 @@ def build_parser() -> argparse.ArgumentParser:
     pdf.add_argument("document", type=Path)
     pdf.add_argument("--output", type=Path, required=True)
     pdf.add_argument("--provider", choices=("auto", "word", "wps"), default="auto")
+
+    toc_refresh = subparsers.add_parser(
+        "refresh-toc-pages",
+        help="Refresh cached TOC page numbers in a new DOCX using local Word or WPS",
+    )
+    toc_refresh.add_argument("document", type=Path)
+    toc_refresh.add_argument("--output", type=Path, required=True)
+    toc_refresh.add_argument(
+        "--provider", choices=("auto", "word", "wps"), default="auto"
+    )
+    toc_refresh.add_argument("--report", type=Path)
 
     benchmark = subparsers.add_parser(
         "benchmark", help="Run an annotated DOCX format benchmark"
@@ -204,6 +225,27 @@ def build_parser() -> argparse.ArgumentParser:
     memory_show.add_argument("selector")
     memory_show.add_argument("--root", type=Path, default=Path("local-data/rule-packs"))
 
+    knowledge = subparsers.add_parser(
+        "knowledge", help="Use the hash-verified general academic supervision knowledge base"
+    )
+    knowledge_commands = knowledge.add_subparsers(
+        dest="knowledge_command", required=True
+    )
+    knowledge_commands.add_parser("status", help="Show snapshot coverage and freshness")
+    for command_name in ("search", "guide"):
+        knowledge_query = knowledge_commands.add_parser(command_name)
+        knowledge_query.add_argument("query")
+        knowledge_query.add_argument("--limit", type=int, default=8)
+        knowledge_query.add_argument("--category")
+        knowledge_query.add_argument("--applies-to")
+        if command_name == "guide":
+            knowledge_query.add_argument("--output", type=Path)
+    knowledge_eval = knowledge_commands.add_parser(
+        "eval", help="Run frozen retrieval-capability coverage evaluation"
+    )
+    knowledge_eval.add_argument("--limit", type=int, default=8)
+    knowledge_eval.add_argument("--output", type=Path)
+
     agent = subparsers.add_parser("agent", help="Run the persistent human-in-the-loop agent")
     agent_commands = agent.add_subparsers(dest="agent_command", required=True)
 
@@ -216,6 +258,11 @@ def build_parser() -> argparse.ArgumentParser:
     source.add_argument("--requirements", type=Path)
     source.add_argument("--template")
     source.add_argument("--memory-rule")
+    agent_start.add_argument(
+        "--requirements-overlay",
+        type=Path,
+        help="Combine explicit written requirements with --reference",
+    )
     agent_start.add_argument("--memory", type=Path, default=Path("local-data/rule-packs"))
     agent_start.add_argument("--pdf", action="store_true")
     agent_start.add_argument(
@@ -251,6 +298,16 @@ def build_parser() -> argparse.ArgumentParser:
     stage_decision.add_argument("--reject", action="store_true")
     agent_review_stage.add_argument("--note")
 
+    agent_review_final = agent_commands.add_parser(
+        "review-final",
+        help="Accept or reject the rendered final output of a reference-based project",
+    )
+    agent_review_final.add_argument("--project", type=Path, required=True)
+    final_decision = agent_review_final.add_mutually_exclusive_group(required=True)
+    final_decision.add_argument("--accept", action="store_true")
+    final_decision.add_argument("--reject", action="store_true")
+    agent_review_final.add_argument("--note")
+
     agent_retry_pdf = agent_commands.add_parser(
         "retry-pdf", help="Retry local Word PDF export and update the agent session"
     )
@@ -274,6 +331,10 @@ def build_parser() -> argparse.ArgumentParser:
     model = subparsers.add_parser("model", help="Prepare and authorize external model requests")
     model_commands = model.add_subparsers(dest="model_command", required=True)
 
+    model_commands.add_parser(
+        "providers", help="List model-provider contracts and credential boundaries"
+    )
+
     model_prepare = model_commands.add_parser(
         "prepare", help="Create a local request preview without sending data"
     )
@@ -290,7 +351,7 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument("--project", type=Path, required=True)
         command.add_argument("--request", required=True)
         if command_name == "run":
-            command.add_argument("--api-key-env", default="OPENAI_API_KEY")
+            command.add_argument("--api-key-env")
     model_apply = model_commands.add_parser(
         "apply", help="Merge completed model suggestions into a new draft rule pack"
     )
@@ -368,7 +429,7 @@ def build_parser() -> argparse.ArgumentParser:
         synthesis_command.add_argument("--project", type=Path, required=True)
         synthesis_command.add_argument("--request", required=True)
         if command_name == "synthesis-run":
-            synthesis_command.add_argument("--api-key-env", default="OPENAI_API_KEY")
+            synthesis_command.add_argument("--api-key-env")
     synthesis_review = research_commands.add_parser(
         "synthesis-review", help="Accept or reject a completed evidence-bound draft"
     )
@@ -433,9 +494,76 @@ def build_parser() -> argparse.ArgumentParser:
         language_model_command.add_argument("--project", type=Path, required=True)
         language_model_command.add_argument("--request", required=True)
         if command_name == "model-run":
-            language_model_command.add_argument(
-                "--api-key-env", default="OPENAI_API_KEY"
-            )
+            language_model_command.add_argument("--api-key-env")
+
+    evaluation = subparsers.add_parser(
+        "evaluation", help="Record a real-task evaluation run without changing Agent capabilities"
+    )
+    evaluation_commands = evaluation.add_subparsers(
+        dest="evaluation_command", required=True
+    )
+    evaluation_create = evaluation_commands.add_parser(
+        "create", help="Freeze a ready baseline for a real task"
+    )
+    evaluation_create.add_argument("--run", type=Path, required=True)
+    evaluation_create.add_argument("--id", required=True)
+    evaluation_create.add_argument("--name", required=True)
+    evaluation_create.add_argument("--course-task", required=True)
+    evaluation_create.add_argument("--repo", type=Path, default=Path.cwd())
+    evaluation_create.add_argument("--model")
+    evaluation_create.add_argument("--source", type=Path, action="append", default=[])
+    for command_name in ("status", "activate", "report", "complete"):
+        command = evaluation_commands.add_parser(command_name)
+        command.add_argument("--run", type=Path, required=True)
+    evaluation_issue = evaluation_commands.add_parser("issue")
+    evaluation_issue.add_argument("--run", type=Path, required=True)
+    evaluation_issue.add_argument("--category", choices=sorted(ISSUE_CATEGORIES), required=True)
+    evaluation_issue.add_argument("--title", required=True)
+    evaluation_issue.add_argument("--description", required=True)
+    evaluation_issue.add_argument("--severity", choices=sorted(SEVERITIES), default="Medium")
+    evaluation_issue.add_argument("--status", choices=sorted(ISSUE_STATUSES), default="candidate")
+    evaluation_issue.add_argument("--sub-category", default="")
+    evaluation_issue.add_argument("--stage")
+    evaluation_update = evaluation_commands.add_parser("update-issue")
+    evaluation_update.add_argument("--run", type=Path, required=True)
+    evaluation_update.add_argument("--issue", required=True)
+    evaluation_update.add_argument("--status", choices=sorted(ISSUE_STATUSES), required=True)
+    evaluation_update.add_argument("--note")
+    evaluation_intervention = evaluation_commands.add_parser("intervention")
+    evaluation_intervention.add_argument("--run", type=Path, required=True)
+    evaluation_intervention.add_argument(
+        "--type", choices=("confirmation", "correction", "takeover"), default="correction"
+    )
+    evaluation_intervention.add_argument("--trigger", required=True)
+    evaluation_intervention.add_argument("--agent-behavior", required=True)
+    evaluation_intervention.add_argument("--human-action", required=True)
+    evaluation_intervention.add_argument("--reason", required=True)
+    evaluation_intervention.add_argument("--impact", required=True)
+    evaluation_intervention.add_argument("--stage")
+    evaluation_intervention.add_argument("--issue")
+    evaluation_failure = evaluation_commands.add_parser("failure")
+    evaluation_failure.add_argument("--run", type=Path, required=True)
+    evaluation_failure.add_argument(
+        "--category", choices=sorted(FAILURE_CATEGORIES), required=True
+    )
+    evaluation_failure.add_argument("--title", required=True)
+    evaluation_failure.add_argument("--description", required=True)
+    evaluation_failure.add_argument("--location", required=True)
+    evaluation_failure.add_argument("--recovered", action="store_true")
+    evaluation_failure.add_argument("--recovery")
+    evaluation_failure.add_argument("--impact", required=True)
+    evaluation_failure.add_argument("--stage")
+    evaluation_artifact = evaluation_commands.add_parser("artifact")
+    evaluation_artifact.add_argument("--run", type=Path, required=True)
+    evaluation_artifact.add_argument("path", type=Path)
+    evaluation_artifact.add_argument("--kind", required=True)
+    evaluation_artifact.add_argument("--stage")
+    evaluation_snapshot = evaluation_commands.add_parser("snapshot")
+    evaluation_snapshot.add_argument("--run", type=Path, required=True)
+    evaluation_snapshot.add_argument("--stage", required=True)
+    evaluation_snapshot.add_argument("--completed", action="append", default=[])
+    evaluation_snapshot.add_argument("--pending", action="append", default=[])
+    evaluation_snapshot.add_argument("--notes", default="")
     return parser
 
 
@@ -456,6 +584,93 @@ def main(argv: list[str] | None = None) -> int:
                 no_open=args.no_open,
                 port=args.port,
             )
+
+        if args.command == "evaluation":
+            manager = EvaluationManager()
+            if args.evaluation_command == "create":
+                from .workspace_service import WorkspaceStore, default_workspace_data_root
+
+                workspace_settings = WorkspaceStore(
+                    default_workspace_data_root()
+                ).get_settings()
+                payload = manager.create(
+                    args.run,
+                    benchmark_id=args.id,
+                    name=args.name,
+                    course_task=args.course_task,
+                    repo_root=args.repo,
+                    model=args.model or workspace_settings["default_model"],
+                    important_configuration={
+                        "privacy_mode": "local_only",
+                        "network_policy": "explicit_per_request_approval",
+                        "workspace_settings": workspace_settings,
+                    },
+                    source_files=args.source,
+                )
+            elif args.evaluation_command == "status":
+                payload = manager.summary(args.run)
+            elif args.evaluation_command == "activate":
+                payload = manager.activate(args.run)
+            elif args.evaluation_command == "report":
+                report = manager.export_report(args.run)
+                payload = {"report_file": str(report), "evaluation": manager.summary(args.run)}
+            elif args.evaluation_command == "complete":
+                payload = manager.complete(args.run)
+            elif args.evaluation_command == "issue":
+                payload = manager.add_issue(
+                    args.run,
+                    category=args.category,
+                    title=args.title,
+                    description=args.description,
+                    severity=args.severity,
+                    status=args.status,
+                    sub_category=args.sub_category,
+                    task_stage=args.stage,
+                )
+            elif args.evaluation_command == "update-issue":
+                payload = manager.update_issue(
+                    args.run, args.issue, status=args.status, note=args.note
+                )
+            elif args.evaluation_command == "intervention":
+                payload = manager.add_intervention(
+                    args.run,
+                    intervention_type=args.type,
+                    trigger=args.trigger,
+                    agent_behavior=args.agent_behavior,
+                    human_action=args.human_action,
+                    reason=args.reason,
+                    impact=args.impact,
+                    task_stage=args.stage,
+                    related_issue_id=args.issue,
+                )
+            elif args.evaluation_command == "failure":
+                payload = manager.add_failure(
+                    args.run,
+                    category=args.category,
+                    title=args.title,
+                    description=args.description,
+                    location=args.location,
+                    recovered=args.recovered,
+                    recovery=args.recovery,
+                    final_impact=args.impact,
+                    task_stage=args.stage,
+                )
+            elif args.evaluation_command == "artifact":
+                payload = manager.add_artifact(
+                    args.run, path=args.path, kind=args.kind, task_stage=args.stage
+                )
+            elif args.evaluation_command == "snapshot":
+                payload = manager.stage_snapshot(
+                    args.run,
+                    stage=args.stage,
+                    completed=args.completed,
+                    pending=args.pending,
+                    notes=args.notes,
+                )
+            else:
+                return 2
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+            return 0
 
         if args.command == "learn":
             pack_id = args.pack_id or _slug(args.document.stem)
@@ -504,6 +719,18 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"PDF written to {result.path} via {result.provider_label} "
                 f"({result.page_count} page(s))"
+            )
+            return 0
+
+        if args.command == "refresh-toc-pages":
+            result = refresh_toc_page_numbers(
+                args.document, args.output, provider=args.provider
+            )
+            if args.report:
+                _write_json(args.report, result.to_dict())
+            print(
+                f"TOC page numbers refreshed in {result.path} via "
+                f"{result.provider_label} ({result.page_count} page(s))"
             )
             return 0
 
@@ -607,6 +834,43 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(payload, ensure_ascii=False, indent=2))
             return 0
 
+        if args.command == "knowledge":
+            knowledge = AcademicKnowledgeBase()
+            if args.knowledge_command == "status":
+                payload = knowledge.status()
+            elif args.knowledge_command == "search":
+                payload = {
+                    "query": args.query,
+                    "hits": [
+                        hit.to_dict(knowledge.sources)
+                        for hit in knowledge.search(
+                            args.query,
+                            limit=args.limit,
+                            category=args.category,
+                            applies_to=args.applies_to,
+                        )
+                    ],
+                }
+            elif args.knowledge_command == "guide":
+                payload = knowledge.build_guidance(
+                    args.query,
+                    limit=args.limit,
+                    category=args.category,
+                    applies_to=args.applies_to,
+                )
+                if args.output:
+                    _write_json(args.output, payload)
+            elif args.knowledge_command == "eval":
+                payload = knowledge.evaluate_retrieval(limit=args.limit)
+                if args.output:
+                    _write_json(args.output, payload)
+            else:
+                return 2
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+            if args.knowledge_command == "eval":
+                return 0 if payload["summary"]["scenario_passed"] == payload["summary"]["scenario_count"] else 2
+            return 0
+
         if args.command == "compile-requirements":
             rules, report = RequirementCompiler().compile(
                 args.requirements,
@@ -699,6 +963,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.command == "model":
+            if args.model_command == "providers":
+                print(json.dumps(list_provider_profiles(), ensure_ascii=False, indent=2))
+                return 0
             manager = ModelRequestManager()
             if args.model_command == "prepare":
                 request = manager.prepare(
@@ -842,7 +1109,7 @@ def main(argv: list[str] | None = None) -> int:
                     args.project,
                     rules_path=rules_path,
                     reference_path=args.reference,
-                    requirements_path=args.requirements,
+                    requirements_path=args.requirements_overlay or args.requirements,
                     memory_dir=args.memory,
                     export_pdf=args.pdf,
                     pdf_provider=args.pdf_provider,
@@ -857,6 +1124,12 @@ def main(argv: list[str] | None = None) -> int:
                 session = agent.run_next_stage(args.project)
             elif args.agent_command == "review-stage":
                 session = agent.review_stage(
+                    args.project,
+                    accepted=args.accept,
+                    note=args.note,
+                )
+            elif args.agent_command == "review-final":
+                session = agent.review_final_delivery(
                     args.project,
                     accepted=args.accept,
                     note=args.note,

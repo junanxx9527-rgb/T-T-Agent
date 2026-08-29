@@ -4,19 +4,23 @@ import json
 import os
 import re
 import sys
+import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+from .academic_knowledge import AcademicKnowledgeBase
 from .agent_models import utc_now
-from .chat_planner import ChatPlannerManager, normalize_provider
+from .chat_planner import ChatPlannerManager
 from .credentials import CredentialStore
 from .conversation import ConversationManager
 from .desktop_controller import DesktopController
 from .evidence_synthesis import EvidenceSynthesisManager
+from .evaluation import EvaluationManager
 from .language import LanguageReviewManager
 from .language_model import LanguageModelRequestManager
 from .memory import LocalRuleMemory
+from .model_providers import normalize_provider, resolve_credential_environment
 from .reading import ReadingLibraryManager
 from .research import DEFAULT_RESEARCH_PROVIDERS, ResearchManager
 from .research_providers import SUPPORTED_RESEARCH_PROVIDERS
@@ -26,6 +30,11 @@ from .template_catalog import TemplateCatalog
 WORKSPACE_INDEX_FILE = "workspace-index.json"
 SETTINGS_FILE = "settings.json"
 AGENT_TOOL_MANIFEST = [
+    {
+        "name": "knowledge.build_guidance",
+        "scope": "bundled_public_knowledge_read",
+        "description": "从哈希校验的通用学术导师知识快照生成本地指导包，不联网、不读取论文正文",
+    },
     {
         "name": "format.answer_question",
         "scope": "local_session_write",
@@ -45,6 +54,11 @@ AGENT_TOOL_MANIFEST = [
         "name": "format.retry_pdf",
         "scope": "local_document_write",
         "description": "重新导出当前格式项目的 PDF 并写回原会话",
+    },
+    {
+        "name": "format.review_final",
+        "scope": "local_session_write",
+        "description": "在用户查看 Word/WPS 或 PDF 实际渲染后接受或退回最终交付",
     },
     {
         "name": "research.approve_query",
@@ -183,6 +197,8 @@ class WorkspaceService:
         language_model_manager: LanguageModelRequestManager | None = None,
         chat_planner_manager: ChatPlannerManager | None = None,
         credential_store: CredentialStore | None = None,
+        academic_knowledge: AcademicKnowledgeBase | None = None,
+        evaluation_manager: EvaluationManager | None = None,
         startup_project: str | Path | None = None,
     ) -> None:
         resolved_data_root = (
@@ -196,6 +212,8 @@ class WorkspaceService:
         self.language = language_manager or LanguageReviewManager()
         self.language_model = language_model_manager or LanguageModelRequestManager()
         self.credentials = credential_store or CredentialStore(resolved_data_root)
+        self.knowledge = academic_knowledge or AcademicKnowledgeBase()
+        self.evaluation = evaluation_manager or EvaluationManager()
         self.conversation = ConversationManager(resolved_data_root)
         self.chat_planner = chat_planner_manager or ChatPlannerManager(resolved_data_root)
         self.startup_project: str | None = None
@@ -212,6 +230,19 @@ class WorkspaceService:
             "agent.planner_cancel": self.cancel_chat_planner,
             "agent.planner_run": self.run_chat_planner,
             "agent.tool_execute": self.execute_chat_tool,
+            "knowledge.status": self.knowledge_status,
+            "knowledge.guide": self.knowledge_guide,
+            "evaluation.create": self.create_evaluation_run,
+            "evaluation.open": self.open_evaluation_run,
+            "evaluation.activate": self.activate_evaluation_run,
+            "evaluation.issue_add": self.add_evaluation_issue,
+            "evaluation.issue_update": self.update_evaluation_issue,
+            "evaluation.intervention_add": self.add_evaluation_intervention,
+            "evaluation.failure_add": self.add_evaluation_failure,
+            "evaluation.artifact_add": self.add_evaluation_artifact,
+            "evaluation.stage_snapshot": self.snapshot_evaluation_stage,
+            "evaluation.report": self.export_evaluation_report,
+            "evaluation.complete": self.complete_evaluation_run,
             "workspace.list": self.list_workspaces,
             "workspace.open": self.open_workspace,
             "workspace.forget": self.forget_workspace,
@@ -220,6 +251,7 @@ class WorkspaceService:
             "format.answer": self.answer_format_question,
             "format.next": self.run_format_stage,
             "format.review": self.review_format_stage,
+            "format.review_final": self.review_format_delivery,
             "format.retry_pdf": self.retry_format_pdf,
             "research.create": self.create_research_project,
             "research.open": self.open_research_project,
@@ -258,7 +290,34 @@ class WorkspaceService:
         values = params or {}
         if not isinstance(values, dict):
             raise TypeError("RPC params must be a JSON object")
-        return self._methods[method](**values)
+        if method.startswith("evaluation."):
+            return self._methods[method](**values)
+        evaluation_root = self.evaluation.find_run_root(values.get("project_dir"))
+        active_evaluation = False
+        if evaluation_root is not None:
+            active_evaluation = self.evaluation.load(evaluation_root)["status"] == "active"
+        started = time.perf_counter()
+        try:
+            result = self._methods[method](**values)
+        except Exception as exc:
+            if active_evaluation and evaluation_root is not None:
+                self.evaluation.record_tool_call(
+                    evaluation_root,
+                    tool_name=method,
+                    params=values,
+                    error=exc,
+                    duration_ms=round((time.perf_counter() - started) * 1000),
+                )
+            raise
+        if active_evaluation and evaluation_root is not None:
+            self.evaluation.record_tool_call(
+                evaluation_root,
+                tool_name=method,
+                params=values,
+                result=result,
+                duration_ms=round((time.perf_counter() - started) * 1000),
+            )
+        return result
 
     def bootstrap(self) -> dict[str, Any]:
         settings = self.store.get_settings()
@@ -282,8 +341,11 @@ class WorkspaceService:
                 "wps_pdf": os.name == "nt",
                 "conversation": True,
                 "conversation_model_planner": True,
+                "academic_supervision_knowledge": True,
+                "evaluation_observability": True,
             },
             "agent_tools": AGENT_TOOL_MANIFEST,
+            "academic_knowledge": self.knowledge.status(),
             "settings": settings,
             "credential_status": {
                 name: bool(item["configured"])
@@ -337,6 +399,53 @@ class WorkspaceService:
             project_dir=project_dir,
             attachments=attachments,
         )
+        evaluation_root = self.evaluation.find_run_root(project_dir)
+        if evaluation_root is not None and self.evaluation.load(evaluation_root)["status"] == "active":
+            correction = self.evaluation.is_correction(content)
+            issue_command = self.evaluation.is_issue_command(content)
+            if correction or issue_command:
+                messages = self.conversation.list_messages(project_dir)
+                related_messages = [item.id for item in messages[-2:]]
+                recent = self.evaluation.recent_context(evaluation_root)
+                description = content.strip()
+                if content.strip().casefold().startswith("/issue"):
+                    description = content.strip()[len("/issue") :].strip() or "用户标记了最近一次可观察问题。"
+                issue = self.evaluation.add_issue(
+                    evaluation_root,
+                    category=self.evaluation.detect_issue_category(content),
+                    title=(description[:120] or "用户标记的当前问题"),
+                    description=description,
+                    severity="High" if any(word in content for word in ("编造", "引用不对", "数据丢失")) else "Medium",
+                    status="candidate",
+                    actual_behavior="用户指出最近一次 Agent 行为可能有误；等待证据复核。",
+                    related_messages=related_messages,
+                    related_tool_calls=recent["tool_calls"],
+                    related_artifacts=recent["artifacts"],
+                    user_impact="需要人工纠正或额外复核。" if correction else "等待确认。",
+                )
+                if correction:
+                    self.evaluation.add_intervention(
+                        evaluation_root,
+                        trigger=content,
+                        agent_behavior="最近一次可观察输出或操作被用户纠正。",
+                        human_action=content,
+                        reason="用户明确给出纠错信号。",
+                        impact="新增 Candidate Issue，并保留后续确认空间。",
+                        intervention_type="correction",
+                        related_issue_id=issue["issue_id"],
+                        related_messages=related_messages,
+                    )
+                if issue_command:
+                    self.conversation.append(
+                        "assistant",
+                        f"已把刚才的问题记录为 {issue['issue_id']}（candidate）；它已关联当前阶段、最近消息、工具调用和产物，尚未自动认定为已确认缺陷。",
+                        project_dir=project_dir,
+                        action={"type": "evaluation_issue", "issue_id": issue["issue_id"]},
+                    )
+                    return {
+                        "conversation": self._conversation_payload(project_dir),
+                        "workspace": workspace,
+                    }
         compact = " ".join(content.split()).casefold().replace(" ", "")
         planner_command = self._handle_planner_chat_command(
             compact, project_dir, workspace
@@ -505,15 +614,25 @@ class WorkspaceService:
     def execute_chat_tool(
         self, request_id: str, project_dir: str | None = None
     ) -> dict[str, Any]:
-        if project_dir is None:
+        pending = self.chat_planner.load(request_id, project_dir)
+        pending_tool = (pending.plan or {}).get("tool_call", {}).get("name")
+        if project_dir is None and pending_tool != "knowledge.build_guidance":
             raise RuntimeError("A proposed workspace tool requires an active project")
-        workspace = self.open_workspace(project_dir)
+        workspace = self.open_workspace(project_dir) if project_dir is not None else None
         request = self.chat_planner.begin_tool(request_id, project_dir)
         tool_call = (request.plan or {})["tool_call"]
         try:
-            workspace, reply = self._execute_planned_tool(
-                tool_call, project_dir, workspace
-            )
+            if tool_call["name"] == "knowledge.build_guidance":
+                packet = self.knowledge.build_guidance(tool_call["query"], limit=8)
+                reply = _knowledge_reply(packet)
+                action = {"type": "knowledge_guidance", "packet": packet}
+            else:
+                if project_dir is None or workspace is None:
+                    raise RuntimeError("A workspace tool requires an active project")
+                workspace, reply = self._execute_planned_tool(
+                    tool_call, project_dir, workspace
+                )
+                action = None
         except Exception as exc:
             self.chat_planner.finish_tool(
                 request_id, project_dir, error=str(exc)
@@ -525,16 +644,37 @@ class WorkspaceService:
             )
             return {
                 "conversation": self._conversation_payload(project_dir),
-                "workspace": self.open_workspace(project_dir),
+                "workspace": (
+                    self.open_workspace(project_dir)
+                    if project_dir is not None
+                    else None
+                ),
             }
         self.chat_planner.finish_tool(request_id, project_dir)
         self.conversation.append(
-            "assistant", reply, project_dir=project_dir
+            "assistant", reply, project_dir=project_dir, action=action
         )
         return {
             "conversation": self._conversation_payload(project_dir),
             "workspace": workspace,
         }
+
+    def knowledge_status(self) -> dict[str, Any]:
+        return self.knowledge.status()
+
+    def knowledge_guide(
+        self,
+        query: str,
+        limit: int = 8,
+        category: str | None = None,
+        applies_to: str | None = None,
+    ) -> dict[str, Any]:
+        return self.knowledge.build_guidance(
+            query,
+            limit=limit,
+            category=category,
+            applies_to=applies_to,
+        )
 
     def _conversation_payload(self, project_dir: str | None) -> dict[str, Any]:
         payload = self.conversation.payload(project_dir)
@@ -542,7 +682,75 @@ class WorkspaceService:
             self.chat_planner.summary(item)
             for item in self.chat_planner.list_requests(project_dir)
         ]
+        evaluation_root = self.evaluation.find_run_root(project_dir)
+        payload["evaluation"] = (
+            self.evaluation.summary(evaluation_root) if evaluation_root is not None else None
+        )
         return payload
+
+    def create_evaluation_run(
+        self,
+        run_dir: str,
+        benchmark_id: str,
+        name: str,
+        course_task: str,
+        repo_root: str,
+        model: str | None = None,
+        important_configuration: dict[str, Any] | None = None,
+        source_files: list[str] | None = None,
+    ) -> dict[str, Any]:
+        return self.evaluation.create(
+            run_dir,
+            benchmark_id=benchmark_id,
+            name=name,
+            course_task=course_task,
+            repo_root=repo_root,
+            model=model,
+            important_configuration=important_configuration,
+            source_files=source_files,
+        )
+
+    def open_evaluation_run(self, run_dir: str) -> dict[str, Any]:
+        return self.evaluation.summary(run_dir)
+
+    def activate_evaluation_run(self, run_dir: str) -> dict[str, Any]:
+        return self.evaluation.activate(run_dir)
+
+    def add_evaluation_issue(self, run_dir: str, **values: Any) -> dict[str, Any]:
+        return self.evaluation.add_issue(run_dir, **values)
+
+    def update_evaluation_issue(
+        self, run_dir: str, issue_id: str, status: str, note: str | None = None
+    ) -> dict[str, Any]:
+        return self.evaluation.update_issue(run_dir, issue_id, status=status, note=note)
+
+    def add_evaluation_intervention(self, run_dir: str, **values: Any) -> dict[str, Any]:
+        return self.evaluation.add_intervention(run_dir, **values)
+
+    def add_evaluation_failure(self, run_dir: str, **values: Any) -> dict[str, Any]:
+        return self.evaluation.add_failure(run_dir, **values)
+
+    def add_evaluation_artifact(self, run_dir: str, path: str, kind: str, **values: Any) -> dict[str, Any]:
+        return self.evaluation.add_artifact(run_dir, path=path, kind=kind, **values)
+
+    def snapshot_evaluation_stage(
+        self,
+        run_dir: str,
+        stage: str,
+        completed: list[str],
+        pending: list[str],
+        notes: str = "",
+    ) -> dict[str, Any]:
+        return self.evaluation.stage_snapshot(
+            run_dir, stage=stage, completed=completed, pending=pending, notes=notes
+        )
+
+    def export_evaluation_report(self, run_dir: str) -> dict[str, Any]:
+        path = self.evaluation.export_report(run_dir)
+        return {"report_file": str(path), "evaluation": self.evaluation.summary(run_dir)}
+
+    def complete_evaluation_run(self, run_dir: str) -> dict[str, Any]:
+        return self.evaluation.complete(run_dir)
 
     def _handle_planner_chat_command(
         self,
@@ -601,9 +809,13 @@ class WorkspaceService:
                 and (
                     command != "tool"
                     or (
-                        project_dir is not None
-                        and item.plan is not None
+                        item.plan is not None
                         and item.plan.get("tool_call", {}).get("name") != "none"
+                        and (
+                            project_dir is not None
+                            or item.plan.get("tool_call", {}).get("name")
+                            == "knowledge.build_guidance"
+                        )
                     )
                 )
             ),
@@ -644,6 +856,25 @@ class WorkspaceService:
     ) -> tuple[str, dict[str, Any] | None, dict[str, Any] | None] | None:
         cleaned = " ".join(content.split())
         compact = cleaned.casefold().replace(" ", "")
+        knowledge_prefixes = ("用学术知识库分析", "导师式分析", "科研导师建议")
+        knowledge_prefix = next(
+            (prefix for prefix in knowledge_prefixes if compact.startswith(prefix)),
+            None,
+        )
+        if knowledge_prefix is not None:
+            query = cleaned[len(knowledge_prefix) :].lstrip("：:,， ")
+            if not query:
+                return (
+                    "请在命令后写明要分析的研究问题，例如：导师式分析 我的观察性结果能否写成因果结论？",
+                    None,
+                    workspace,
+                )
+            packet = self.knowledge.build_guidance(query, limit=8)
+            return (
+                _knowledge_reply(packet),
+                {"type": "knowledge_guidance", "packet": packet},
+                workspace,
+            )
         if workspace is None:
             pending_kinds = self._pending_home_task_kinds()
             intent = _task_choice_intent(compact, pending_kinds)
@@ -760,6 +991,21 @@ class WorkspaceService:
                     note = rejection or None
                     updated = self.review_format_stage(project_dir, False, note=note)
                     return "这一阶段已退回，输入稿和备注都已保留。", None, updated
+                if state == "final_review" and compact in {
+                    "接受最终稿",
+                    "最终稿通过",
+                    "确认最终稿",
+                    "最终格式没问题",
+                }:
+                    updated = self.review_format_delivery(project_dir, True)
+                    return "最终稿的视觉验收已记录，项目现在才正式完成。", None, updated
+                if state == "final_review" and any(
+                    compact.startswith(prefix)
+                    for prefix in ("退回最终稿", "最终稿不通过", "最终格式有问题")
+                ):
+                    note = cleaned.split("：", 1)[1].strip() if "：" in cleaned else ""
+                    updated = self.review_format_delivery(project_dir, False, note=note or None)
+                    return "最终稿已退回，项目保持为需要处理状态。", None, updated
                 if (
                     "pdf" in compact
                     and any(word in compact for word in ("重新导出", "重试", "再导出一次"))
@@ -777,6 +1023,7 @@ class WorkspaceService:
                     guidance = {
                         "awaiting_input": "当前还有格式问题需要确认。请直接告诉我你的选择。",
                         "stage_review": "当前中间稿等待复核。你可以说“接受阶段”，或“退回阶段：备注”。",
+                        "final_review": "最终 DOCX 已生成但尚未完成视觉验收。请在 Word/WPS 或 PDF 中查看后，说“接受最终稿”或“退回最终稿：备注”。",
                     }.get(state, "请明确说“执行下一阶段”，我会生成中间稿并停下等待复核。")
                     return guidance, None, workspace
                 return None
@@ -789,7 +1036,7 @@ class WorkspaceService:
                 reading_attachments = [
                     item
                     for item in local_attachments
-                    if Path(item).suffix.casefold() in {".pdf", ".docx"}
+                    if Path(item).suffix.casefold() in {".pdf", ".docx", ".epub"}
                 ]
                 unsupported_attachments = [
                     item
@@ -812,13 +1059,13 @@ class WorkspaceService:
                     if unsupported_attachments:
                         return (
                             f"这条消息包含 {len(unsupported_attachments)} 个不能导入研究工作区的附件。"
-                            "请只保留 RIS、PDF 或 DOCX 后重新发送；本次没有导入任何文件。",
+                            "请只保留 RIS、PDF、DOCX 或 EPUB 后重新发送；本次没有导入任何文件。",
                             None,
                             workspace,
                         )
                     if not ris_attachments and not reading_attachments:
                         return (
-                            "研究工作区只能从对话导入 RIS，或把 PDF/DOCX 加入本地全文库。",
+                            "研究工作区只能从对话导入 RIS，或把 PDF/DOCX/EPUB 加入本地全文库。",
                             None,
                             workspace,
                         )
@@ -846,7 +1093,7 @@ class WorkspaceService:
                 if local_attachments and not import_requested:
                     return (
                         "我看到了本地附件，但尚未导入。你可以明确说“导入这些 RIS”，"
-                        "或“把这些 PDF/DOCX 加入本地全文库”。",
+                        "或“把这些 PDF/DOCX/EPUB 加入本地全文库”。",
                         None,
                         workspace,
                     )
@@ -1011,6 +1258,14 @@ class WorkspaceService:
                 note=tool_call["note"] or None,
             )
             return updated, "这一阶段已接受。" if accepted else "这一阶段已退回，备注已经保留。"
+        if name == "format.review_final":
+            accepted = bool(tool_call["accepted"])
+            updated = self.review_format_delivery(
+                project_dir,
+                accepted,
+                note=tool_call["note"] or None,
+            )
+            return updated, "最终稿已接受。" if accepted else "最终稿已退回，备注已经保留。"
         if name == "format.retry_pdf":
             return self.retry_format_pdf(project_dir), "PDF 已重新导出并写回原会话。"
         if name == "research.approve_query":
@@ -1027,11 +1282,7 @@ class WorkspaceService:
         raise RuntimeError(f"不支持的 Agent 工具：{name}")
 
     def _model_api_key(self, provider: str) -> str | None:
-        normalized = normalize_provider(provider)
-        credential = (
-            "OPENAI_API_KEY" if normalized == "openai" else "COMPATIBLE_API_KEY"
-        )
-        return self.credentials.get(credential)
+        return self.credentials.get(resolve_credential_environment(provider))
 
     def list_workspaces(self) -> list[dict[str, Any]]:
         return [item.to_dict() for item in self.store.list_records()]
@@ -1062,6 +1313,7 @@ class WorkspaceService:
         project_dir: str,
         source_kind: str,
         source_path: str,
+        requirements_path: str | None = None,
         export_pdf: bool = True,
         pdf_provider: str | None = None,
     ) -> dict[str, Any]:
@@ -1071,6 +1323,7 @@ class WorkspaceService:
             project_dir,
             source_kind=source_kind,
             source_path=source_path,
+            requirements_path=requirements_path,
             export_pdf=export_pdf,
             pdf_provider=pdf_provider or settings["pdf_provider"],
             memory_dir=settings["memory_dir"],
@@ -1104,6 +1357,15 @@ class WorkspaceService:
     ) -> dict[str, Any]:
         return self._format_payload(
             self.format.retry_pdf_export(project_dir, provider=provider)
+        )
+
+    def review_format_delivery(
+        self, project_dir: str, accepted: bool, note: str | None = None
+    ) -> dict[str, Any]:
+        return self._format_payload(
+            self.format.review_final_delivery(
+                project_dir, accepted, note=note
+            )
         )
 
     def create_research_project(
@@ -1233,7 +1495,7 @@ class WorkspaceService:
         self,
         project_dir: str,
         request_id: str,
-        api_key_env: str = "OPENAI_API_KEY",
+        api_key_env: str | None = None,
     ) -> dict[str, Any]:
         request = self.synthesis.load(project_dir, request_id)
         return self.synthesis.summary(
@@ -1330,7 +1592,7 @@ class WorkspaceService:
         self,
         project_dir: str,
         request_id: str,
-        api_key_env: str = "OPENAI_API_KEY",
+        api_key_env: str | None = None,
     ) -> dict[str, Any]:
         request = self.language_model.load(project_dir, request_id)
         return self.language_model.summary(
@@ -1501,6 +1763,8 @@ def _attachment_task_choices(attachments: list[str]) -> list[str]:
         return ["format", "language"]
     if ".pdf" in suffixes:
         return ["research", "format"]
+    if ".epub" in suffixes:
+        return ["research"]
     if suffixes.intersection({".txt", ".md", ".json"}):
         return ["format"]
     return []
@@ -1694,3 +1958,22 @@ def _parse_language_chat_decision(
             note = cleaned.split(marker, 1)[1].strip() or None
             break
     return decision, note
+
+
+def _knowledge_reply(packet: dict[str, Any]) -> str:
+    cards = packet.get("cards", [])
+    if not cards:
+        return "本地学术知识库没有找到足够匹配的指导卡；请补充研究范式、对象和当前阶段。"
+    primary = cards[:3]
+    guidance = "\n".join(
+        f"{index}. {item['guidance']}" for index, item in enumerate(primary, 1)
+    )
+    questions = packet.get("mentor_questions", [])[:3]
+    question_text = "\n".join(f"- {item}" for item in questions)
+    source_ids = ", ".join(item["source_id"] for item in packet.get("sources", []))
+    return (
+        f"基于本地学术导师知识快照，当前最重要的判断是：\n{guidance}\n"
+        f"下一步先回答：\n{question_text}\n"
+        f"来源：{source_ids}。\n"
+        "边界：这是通用科研判断支持，不替代专项领域导师、统计咨询或伦理审查。"
+    )

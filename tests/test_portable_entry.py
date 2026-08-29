@@ -35,6 +35,7 @@ class PortableEntryTests(unittest.TestCase):
             self.assertTrue(report["passed"])
             self.assertTrue(all(report["checks"].values()))
             self.assertTrue(report["checks"]["stateful_format_answer_without_network"])
+            self.assertTrue(report["checks"]["academic_knowledge_without_network"])
             self.assertTrue(
                 report["checks"]["local_research_attachment_import_without_network"]
             )

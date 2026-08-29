@@ -7,7 +7,13 @@ from pathlib import Path
 
 from docx import Document
 from docx.enum.style import WD_STYLE_TYPE
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.section import WD_SECTION
+from docx.enum.text import (
+    WD_ALIGN_PARAGRAPH,
+    WD_BREAK,
+    WD_TAB_ALIGNMENT,
+    WD_TAB_LEADER,
+)
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
@@ -15,7 +21,7 @@ from tt_agent.docx_utils import document_text
 from tt_agent.cli import main as cli_main
 from tt_agent.engine import DocxFormatEngine
 from tt_agent.learner import learn_from_reference_docx
-from tt_agent.models import FormatRulePack, ParagraphRule, ParagraphSelector
+from tt_agent.models import CharacterRule, FormatRulePack, PageRule, ParagraphRule, ParagraphSelector
 from tt_agent.rules import load_rule_pack, save_rule_pack
 
 
@@ -63,11 +69,71 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(0, after.issue_count)
         self.assertIn("这是 一段存在格式问题的正文，用于测试。", document_text(Document(fixed)))
 
+    def test_single_appendix_plain_numbering_requires_explicit_text_changes(self) -> None:
+        source = self.work / "appendix.docx"
+        fixed = self.work / "appendix.fixed.docx"
+        document = Document()
+        document.add_paragraph("附录 A 调研日志", style="Heading 1")
+        document.add_paragraph("A.1  调研日志摘要", style="Heading 2")
+        document.add_paragraph("A.2  截图与观察记录", style="Heading 2")
+        document.save(source)
+        rules = FormatRulePack(
+            schema_version="1.0",
+            id="single-appendix",
+            name="单一附录",
+            version="1.0.0",
+            characters=[
+                CharacterRule(
+                    id="single-appendix-plain-numbering",
+                    label="单一附录不使用字母编号",
+                    kind="single_appendix_plain_numbering",
+                )
+            ],
+        )
+
+        before = DocxFormatEngine().inspect(source, rules)
+        self.assertEqual(3, before.issue_count)
+        self.assertTrue(all(issue.category == "character" for issue in before.issues))
+
+        _, after = DocxFormatEngine().fix(
+            source, fixed, rules, allow_text_changes=True
+        )
+
+        self.assertEqual(0, after.issue_count)
+        self.assertEqual(
+            ["附录 调研日志", "1  调研日志摘要", "2  截图与观察记录"],
+            [paragraph.text for paragraph in Document(fixed).paragraphs],
+        )
+
     def test_refuses_to_overwrite_source(self) -> None:
         source = self.work / "paper.docx"
         self._create_broken_document(source)
         with self.assertRaises(ValueError):
             DocxFormatEngine().fix(source, source, load_rule_pack(RULES))
+
+    def test_disables_automatic_field_update_on_open(self) -> None:
+        source = self.work / "field-update.docx"
+        fixed = self.work / "field-update.fixed.docx"
+        document = Document()
+        node = __import__("docx.oxml", fromlist=["OxmlElement"]).OxmlElement("w:updateFields")
+        node.set(qn("w:val"), "true")
+        document.settings._element.append(node)
+        document.save(source)
+        rules = FormatRulePack(
+            schema_version="1.0",
+            id="field-update",
+            name="Field update",
+            version="1.0",
+            page=PageRule(update_fields_on_open=False),
+        )
+
+        before, after = DocxFormatEngine().fix(source, fixed, rules)
+
+        self.assertIn("page.update_fields_on_open", {issue.code for issue in before.issues})
+        self.assertEqual(0, after.issue_count)
+        reopened = Document(fixed)
+        updated = reopened.settings._element.find(qn("w:updateFields"))
+        self.assertEqual("false", updated.get(qn("w:val")))
 
     def test_run_color_resolves_paragraph_style_after_default_character_style(self) -> None:
         source = self.work / "styled-color.docx"
@@ -135,6 +201,112 @@ class EngineTests(unittest.TestCase):
         self.assertAlmostEqual(13.5, repaired.line_spacing.pt, places=1)
         self.assertAlmostEqual(12.0, repaired.first_line_indent.pt, places=1)
 
+    def test_repairs_left_indent_and_detects_number_separator_spaces(self) -> None:
+        source = self.work / "toc-spacing.docx"
+        fixed = self.work / "toc-spacing.fixed.docx"
+        document = Document()
+        if "toc 2" not in {style.name for style in document.styles}:
+            document.styles.add_style("toc 2", WD_STYLE_TYPE.PARAGRAPH)
+        paragraph = document.add_paragraph("1.1 标题\t1", style="toc 2")
+        paragraph.paragraph_format.left_indent = Pt(0)
+        paragraph.paragraph_format.tab_stops.add_tab_stop(
+            Pt(450), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.SPACES
+        )
+        paragraph.style._element.get_or_add_pPr().get_or_add_ind().set(
+            qn("w:leftChars"), "400"
+        )
+        document.save(source)
+        rules = FormatRulePack(
+            schema_version="1.0",
+            id="toc-spacing",
+            name="TOC spacing",
+            version="1.0",
+            paragraphs=[
+                ParagraphRule(
+                    id="toc-2",
+                    label="TOC level 2",
+                    selector=ParagraphSelector(style_names=["toc 2"]),
+                    left_indent_pt=12.0,
+                    right_tab_stop_pt=415.15,
+                    right_tab_leader="dots",
+                    number_separator_spaces=2,
+                    sync_style_layout=True,
+                )
+            ],
+        )
+
+        before, after = DocxFormatEngine().fix(source, fixed, rules)
+
+        self.assertEqual(
+            {
+                "paragraph.left_indent_pt",
+                "paragraph.left_indent_chars_conflict",
+                "paragraph.right_tab_stop_pt",
+                "paragraph.right_tab_leader",
+                "paragraph.number_separator_spaces",
+            },
+            {issue.code for issue in before.issues},
+        )
+        self.assertEqual(
+            ["paragraph.number_separator_spaces"],
+            [issue.code for issue in after.issues],
+        )
+        self.assertFalse(after.issues[0].autofix)
+        self.assertAlmostEqual(
+            12.0,
+            Document(fixed).paragraphs[0].paragraph_format.left_indent.pt,
+            places=1,
+        )
+        self.assertAlmostEqual(
+            12.0,
+            Document(fixed).styles["toc 2"].paragraph_format.left_indent.pt,
+            places=1,
+        )
+        repaired_document = Document(fixed)
+        self.assertIsNone(
+            repaired_document.styles["toc 2"]._element.pPr.ind.get(
+                qn("w:leftChars")
+            )
+        )
+        repaired_tab = next(
+            tab
+            for tab in repaired_document.paragraphs[0].paragraph_format.tab_stops
+            if tab.alignment == WD_TAB_ALIGNMENT.RIGHT
+        )
+        self.assertAlmostEqual(415.15, repaired_tab.position.pt, places=1)
+        self.assertEqual(WD_TAB_LEADER.DOTS, repaired_tab.leader)
+
+    def test_required_double_number_separator_is_not_reported_as_repeated_spaces(self) -> None:
+        source = self.work / "required-double-space.docx"
+        document = Document()
+        document.add_paragraph("1.1  标题", style="Heading 2")
+        document.save(source)
+        rules = FormatRulePack(
+            schema_version="1.0",
+            id="required-double-space",
+            name="Required double space",
+            version="1.0",
+            paragraphs=[
+                ParagraphRule(
+                    id="heading-2",
+                    label="Heading 2",
+                    selector=ParagraphSelector(style_names=["Heading 2"]),
+                    number_separator_spaces=2,
+                )
+            ],
+            characters=[
+                CharacterRule(
+                    id="repeated-spaces",
+                    label="Repeated spaces",
+                    kind="repeated_spaces",
+                )
+            ],
+        )
+
+        report = DocxFormatEngine().inspect(source, rules)
+
+        self.assertEqual(0, report.issue_count)
+
     def test_learn_and_reload_rule_pack(self) -> None:
         reference = self.work / "reference.docx"
         output = self.work / "learned.json"
@@ -148,6 +320,72 @@ class EngineTests(unittest.TestCase):
         self.assertGreaterEqual(len(reloaded.paragraphs), 3)
         self.assertEqual("reference_docx", reloaded.source["type"])
         json.loads(output.read_text(encoding="utf-8"))
+
+    def test_reference_learning_keeps_cover_and_body_rules_in_their_sections(self) -> None:
+        reference = self.work / "sectioned-reference.docx"
+        source = self.work / "sectioned-source.docx"
+        fixed = self.work / "sectioned-fixed.docx"
+
+        template = Document()
+        cover = template.add_paragraph("课程设计报告", style="Normal")
+        cover.runs[0].font.size = Pt(18)
+        template.sections[0].left_margin = Cm(3.2)
+        body_section = template.add_section(WD_SECTION.NEW_PAGE)
+        body_section.left_margin = Cm(2.5)
+        body = template.add_paragraph("正文内容", style="Normal")
+        body.runs[0].font.size = Pt(12)
+        template.save(reference)
+
+        paper = Document(reference)
+        paper.paragraphs[0].runs[0].font.size = Pt(10)
+        paper.paragraphs[-1].runs[0].font.size = Pt(10)
+        paper.sections[0].left_margin = Cm(1.0)
+        paper.sections[1].left_margin = Cm(1.0)
+        paper.save(source)
+
+        rules = learn_from_reference_docx(reference, "sectioned", "Sectioned")
+        self.assertEqual([1], rules.paragraphs[0].selector.section_numbers)
+        self.assertEqual([2], rules.paragraphs[1].selector.section_numbers)
+
+        _, after = DocxFormatEngine().fix(source, fixed, rules)
+
+        self.assertEqual(0, after.issue_count)
+        repaired = Document(fixed)
+        self.assertAlmostEqual(18.0, repaired.paragraphs[0].runs[0].font.size.pt, places=1)
+        self.assertAlmostEqual(12.0, repaired.paragraphs[-1].runs[0].font.size.pt, places=1)
+        self.assertAlmostEqual(3.2, repaired.sections[0].left_margin.cm, places=1)
+        self.assertAlmostEqual(2.5, repaired.sections[1].left_margin.cm, places=1)
+
+    def test_reference_learning_separates_cover_and_body_inside_one_section(self) -> None:
+        reference = self.work / "single-section-course-template.docx"
+        source = self.work / "single-section-course-source.docx"
+        fixed = self.work / "single-section-course-fixed.docx"
+
+        template = Document()
+        cover = template.add_paragraph("《人工智能市场调研》课程设计报告", style="Normal")
+        cover.runs[0].font.size = Pt(18)
+        boundary = template.add_paragraph()
+        boundary.add_run().add_break(WD_BREAK.PAGE)
+        heading = template.add_paragraph("1 调研背景", style="Normal")
+        heading.runs[0].font.size = Pt(12)
+        template.save(reference)
+
+        paper = Document(reference)
+        paper.paragraphs[0].runs[0].font.size = Pt(9)
+        paper.paragraphs[-1].runs[0].font.size = Pt(9)
+        paper.save(source)
+
+        rules = learn_from_reference_docx(reference, "single-section", "Single section")
+        region_sets = {tuple(rule.selector.region_names) for rule in rules.paragraphs}
+        self.assertIn(("cover",), region_sets)
+        self.assertIn(("body",), region_sets)
+
+        _, after = DocxFormatEngine().fix(source, fixed, rules)
+
+        self.assertEqual(0, after.issue_count)
+        repaired = Document(fixed)
+        self.assertAlmostEqual(18.0, repaired.paragraphs[0].runs[0].font.size.pt, places=1)
+        self.assertAlmostEqual(12.0, repaired.paragraphs[-1].runs[0].font.size.pt, places=1)
 
     def test_cli_inspect_and_fix_flow(self) -> None:
         source = self.work / "broken.docx"

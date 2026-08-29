@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "snapshot_id": "academic-general-v1-92270d3caebb",
+  "created_at": "2026-08-12T22:46:10+08:00",
+  "content_sha256": "92270d3caebb4ebd3731b115521788739765aa289f218a4f3cf40c7611970f21",
+  "files": {
+    "sources.jsonl": "8b96cce9a39bd77bd517684de8b937eae3ddb9c0d4397b76f74ba345d2eee2ba",
+    "cards/integrity_writing_mentoring.jsonl": "c2482a962961e32074640dc39391e410d232648114ac82575ee83eedc02f0852",
+    "cards/literature_evidence.jsonl": "c0160ffbfb1a027cc016800a920e02555624bab16ee80db1c62cfd33cb1b651d",
+    "cards/open_reproducible.jsonl": "38c27ec128c5e2db2c59a37c6144702be983f91f06f0d6a40b0f88af1827d5d5",
+    "cards/problem_framing.jsonl": "176ce5ff030a16769978fc05a51497e3264a55ea28d1a387f214c891804f22c0",
+    "cards/statistics.jsonl": "21ca76ba82cedd0bf8bfa698cb45d5484f17dc5f79e2c6e7e02113821172be55",
+    "cards/study_design.jsonl": "b584aaf3aa09f725b4e551b5a75664c61ead91a1a599b106d8c64de59c87d9c2",
+    "evals/holdout.jsonl": "81aca04ae0757cf28c04f9b55fbee0f9ec79f45925204a5ee210d38a0dc958bc",
+    "evals/mentor_parity_rubric.json": "7fbac820c99b73bbcb44adc18c26ecfbc437dd183276b124993eb0582895b6cc"
+  },
+  "claim_boundary": "基础通用科研能力快照；不包含特定学科前沿知识，不能单独证明 Agent 达到导师水平。"
+}

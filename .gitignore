@@ -15,4 +15,5 @@ benchmarks/private-corpus/
 benchmarks/private-manifests/
 .build-tools/
 .pnpm-store/
+.skill-lab/
 release/

@@ -85,6 +85,28 @@ class RequirementCompilerTests(unittest.TestCase):
         self.assertFalse(body.widow_control)
         self.assertFalse(report.conflicts)
 
+    def test_compiles_semantic_academic_section_page_breaks(self) -> None:
+        source = self.work / "academic-section-breaks.txt"
+        source.write_text(
+            "摘要与正文之间插入分页符。\n"
+            "参考文献另起一页，附录另起一页。\n"
+            "只有一个附录时不使用 A、B、C 编号，直接写附录。",
+            encoding="utf-8",
+        )
+
+        rules, report = self.compiler.compile(source)
+
+        by_id = {rule.id: rule for rule in rules.paragraphs}
+        self.assertTrue(by_id["body-start"].page_break_before)
+        self.assertTrue(by_id["references"].page_break_before)
+        self.assertTrue(by_id["appendix"].page_break_before)
+        self.assertEqual([], by_id["body-start"].selector.style_names)
+        self.assertIn(
+            "single_appendix_plain_numbering",
+            {rule.kind for rule in rules.characters},
+        )
+        self.assertFalse(report.conflicts)
+
     def test_compiles_figure_width_alignment_and_aspect_constraint(self) -> None:
         source = self.work / "figures.txt"
         source.write_text(

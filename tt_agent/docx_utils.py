@@ -218,6 +218,15 @@ def document_content_fingerprint(document: Any) -> str:
                 if element.tag in text_tags:
                     tokens.append((part_name, element.tag, element.text or ""))
                 elif element.tag in marker_tags:
+                    # A w:tab inside w:pPr/w:tabs defines a paragraph tab stop and
+                    # is formatting, while a w:tab inside a run is an actual text
+                    # tab and must remain protected by the content fingerprint.
+                    if (
+                        element.tag == qn("w:tab")
+                        and element.getparent() is not None
+                        and element.getparent().tag == qn("w:tabs")
+                    ):
+                        continue
                     detail = ""
                     if element.tag == qn("w:fldChar"):
                         detail = element.get(qn("w:fldCharType"), "")

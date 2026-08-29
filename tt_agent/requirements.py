@@ -49,6 +49,9 @@ ROLE_DEFINITIONS = {
     "heading-3": ("三级标题", ["Heading 3", "标题 3"]),
     "body": ("正文", ["Normal", "正文"]),
     "caption": ("图表题注", ["Caption", "题注"]),
+    "body-start": ("正文起始标题", ["Heading 1", "标题 1"]),
+    "references": ("参考文献标题", ["Heading 1", "标题 1"]),
+    "appendix": ("附录标题", ["Heading 1", "标题 1"]),
 }
 
 
@@ -175,8 +178,7 @@ class RequirementCompiler:
                     assignments,
                     report,
                 )
-                role = _detect_role(fragment)
-                if role:
+                for role in _detect_roles(fragment):
                     rule = role_rules.setdefault(role, new_role_rule(role))
                     self._parse_role(
                         fragment,
@@ -502,7 +504,10 @@ class RequirementCompiler:
                 (r"取消孤行控制|不使用孤行控制|disable\s+widow",),
             ),
             "page_break_before": (
-                (r"另起一页|另页开始|从新页开始|段前分页|page\s+break\s+before",),
+                (
+                    r"另起一页|另页开始|从新页开始|段前分页|"
+                    r"(?:插入|添加|使用)?分页符|page\s+break(?:\s+before)?",
+                ),
                 (r"不另起一页|紧接上文|取消段前分页",),
             ),
         }
@@ -1320,6 +1325,11 @@ class RequirementCompiler:
                 r"中文标点前(?:不得|不能|不应)(?:有|留)?空格|no spaces? before chinese punctuation",
                 "中文标点前不得存在空格",
             ),
+            (
+                "single_appendix_plain_numbering",
+                r"(?:只有|仅有|单个|一个)附录.{0,20}(?:不(?:使用|要).{0,6}[A-Z](?:/|、|，)?[A-Z]?|直接(?:写|使用)?附录|不加字母编号)",
+                "单一附录不使用字母编号，子标题从 1 开始",
+            ),
         )
         for kind, pattern, label in definitions:
             if re.search(pattern, text, re.IGNORECASE) and kind not in character_rules:
@@ -1776,30 +1786,52 @@ def save_compilation_report(report: CompilationReport, path: str | Path) -> None
 
 def new_role_rule(role: str) -> ParagraphRule:
     label, styles = ROLE_DEFINITIONS[role]
+    text_pattern = None
+    if role == "body-start":
+        text_pattern = r"^\s*(?:1(?:[ \t\u3000]|$)|第一章(?:[ \t\u3000]|$))"
+        styles = []
+    elif role == "references":
+        text_pattern = r"^\s*(?:参考文献|References)\s*$"
+        styles = []
+    elif role == "appendix":
+        text_pattern = r"^\s*(?:附录|Appendix)(?:[ \t\u3000]|$)"
+        styles = []
     return ParagraphRule(
         id=role,
         label=label,
-        selector=ParagraphSelector(style_names=styles),
+        selector=ParagraphSelector(style_names=styles, text_pattern=text_pattern),
     )
 
 
-def _detect_role(text: str) -> str | None:
+def _detect_roles(text: str) -> list[str]:
     lowered = text.lower()
     if re.search(r"正文(?:页码|页眉|页脚)", lowered):
-        return None
+        return []
+    page_start = bool(
+        re.search(r"另起一页|另页开始|从新页开始|段前分页|分页符|page\s+break", lowered)
+    )
+    semantic_roles: list[str] = []
+    if page_start and re.search(r"摘要.{0,16}正文|正文.{0,16}摘要", lowered):
+        semantic_roles.append("body-start")
+    if page_start and re.search(r"参考文献|references", lowered):
+        semantic_roles.append("references")
+    if page_start and re.search(r"附录|appendix", lowered):
+        semantic_roles.append("appendix")
+    if semantic_roles:
+        return semantic_roles
     if re.search(r"三级标题|third[- ]level heading|heading 3", lowered):
-        return "heading-3"
+        return ["heading-3"]
     if re.search(r"二级标题|second[- ]level heading|heading 2", lowered):
-        return "heading-2"
+        return ["heading-2"]
     if re.search(r"一级标题|章标题|first[- ]level heading|heading 1", lowered):
-        return "heading-1"
+        return ["heading-1"]
     if re.search(r"论文题目|论文标题|文题|document title", lowered):
-        return "title"
+        return ["title"]
     if re.search(r"图题|表题|题注|caption", lowered):
-        return "caption"
+        return ["caption"]
     if re.search(r"正文|body text|body:", lowered):
-        return "body"
-    return None
+        return ["body"]
+    return []
 
 
 def _fragments(text: str) -> list[str]:

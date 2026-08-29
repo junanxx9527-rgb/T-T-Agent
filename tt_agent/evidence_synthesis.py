@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 import urllib.error
-import urllib.parse
 import urllib.request
 import uuid
 from dataclasses import asdict, dataclass, field
@@ -12,11 +11,15 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from .agent_models import utc_now
+from .model_providers import (
+    normalize_provider,
+    resolve_credential_environment,
+    resolve_responses_endpoint as _validate_endpoint,
+)
 from .reading import READING_DIR, ReadingLibraryManager
 from .research import ResearchManager
 
 
-OPENAI_RESPONSES_ENDPOINT = "https://api.openai.com/v1/responses"
 SYNTHESIS_DIR = "synthesis"
 
 EVIDENCE_SYNTHESIS_SCHEMA = {
@@ -221,12 +224,13 @@ class EvidenceSynthesisManager:
         }
         _write_json(input_path, input_payload)
         content = input_path.read_text(encoding="utf-8")
-        resolved_endpoint = _validate_endpoint(provider, endpoint)
+        normalized_provider = normalize_provider(provider)
+        resolved_endpoint = _validate_endpoint(normalized_provider, endpoint)
         evidence_ids = [item["evidence_id"] for item in selected]
         evidence_file_hash = _sha256_file(evidence_path)
         input_hash = _sha256_text(content)
         configuration_hash = _configuration_hash_values(
-            provider=provider,
+            provider=normalized_provider,
             endpoint=resolved_endpoint,
             model=cleaned_model,
             data_scope="selected_evidence_excerpts_only",
@@ -241,7 +245,7 @@ class EvidenceSynthesisManager:
             id=request_id,
             status="pending_approval",
             project_dir=str(project),
-            provider=provider,
+            provider=normalized_provider,
             endpoint=resolved_endpoint,
             model=cleaned_model,
             data_scope="selected_evidence_excerpts_only",
@@ -281,7 +285,7 @@ class EvidenceSynthesisManager:
         project_dir: str | Path,
         request_id: str,
         *,
-        api_key_env: str = "OPENAI_API_KEY",
+        api_key_env: str | None = None,
         api_key: str | None = None,
         gateway: EvidenceSynthesisGateway | None = None,
     ) -> EvidenceSynthesisRequest:
@@ -314,10 +318,17 @@ class EvidenceSynthesisManager:
         self.save(request)
         content = Path(request.input_file).read_text(encoding="utf-8")
         try:
+            credential_environment = resolve_credential_environment(
+                request.provider, api_key_env
+            )
             result = (gateway or EvidenceSynthesisGateway()).generate(
                 request,
                 content,
-                api_key=api_key if api_key is not None else os.environ.get(api_key_env),
+                api_key=(
+                    api_key
+                    if api_key is not None
+                    else os.environ.get(credential_environment)
+                ),
             )
             request_dir = Path(request.input_file).parent
             response_path = request_dir / "response.json"
@@ -514,23 +525,6 @@ class EvidenceSynthesisManager:
         if not request.model.strip():
             raise RuntimeError("Synthesis model is empty")
         return input_hash, evidence_hash, configuration_hash
-
-
-def _validate_endpoint(provider: str, endpoint: str | None) -> str:
-    if provider == "openai":
-        if endpoint and endpoint != OPENAI_RESPONSES_ENDPOINT:
-            raise ValueError("The OpenAI provider uses the official Responses endpoint")
-        return OPENAI_RESPONSES_ENDPOINT
-    if provider != "responses-compatible":
-        raise ValueError(f"Unsupported synthesis provider: {provider}")
-    if not endpoint:
-        raise ValueError("responses-compatible synthesis requires an endpoint")
-    parsed = urllib.parse.urlparse(endpoint)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise ValueError("Synthesis endpoint must be an HTTP(S) URL")
-    if parsed.scheme == "http" and parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
-        raise ValueError("Plain HTTP synthesis is allowed only on localhost")
-    return endpoint
 
 
 def _configuration_hash(request: EvidenceSynthesisRequest) -> str:

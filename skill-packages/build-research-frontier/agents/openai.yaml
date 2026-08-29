@@ -1,0 +1,7 @@
+interface:
+  display_name: "构建研究前沿"
+  short_description: "跨来源调研论文数据实验与证据并沉淀可迭代方向知识库"
+  default_prompt: "Use $build-research-frontier to build or refresh a traceable knowledge base for this research direction."
+
+policy:
+  allow_implicit_invocation: true

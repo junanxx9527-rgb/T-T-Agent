@@ -1,0 +1,54 @@
+{
+  "schema_version": "1.0",
+  "direction": "Agentic AI：自主规划、工具使用、记忆与长程任务",
+  "network_required": true,
+  "recent_months": 24,
+  "languages": ["English", "Chinese metadata when legally exported"],
+  "queries": [
+    {
+      "lane": "orientation",
+      "query": "(agentic AI OR autonomous LLM agents) AND (planning OR tool use OR memory) survey",
+      "content_depth": "metadata_and_abstract"
+    },
+    {
+      "lane": "recent_core",
+      "query": "(LLM agents OR language model agents) AND (long-horizon OR autonomous planning OR tool use) since:2024",
+      "content_depth": "metadata_and_abstract"
+    },
+    {
+      "lane": "artifacts",
+      "query": "LLM agent benchmark dataset code long-horizon tool use reproducibility",
+      "content_depth": "metadata_and_official_artifact_pages"
+    },
+    {
+      "lane": "adversarial",
+      "query": "LLM agents failure mode evaluation contamination benchmark leakage replication negative results",
+      "content_depth": "metadata_and_abstract"
+    },
+    {
+      "lane": "human_studies",
+      "query": "AI agents user study human-agent interaction trust workload survey experiment",
+      "content_depth": "metadata_and_abstract"
+    }
+  ],
+  "sources": [
+    {"name": "OpenAlex and Crossref", "purpose": "metadata, DOI, citation graph discovery", "limit": 150},
+    {"name": "arXiv and official venue or publisher pages", "purpose": "primary paper verification", "limit": 80},
+    {"name": "official project, dataset, benchmark, and code release pages", "purpose": "artifact and version verification", "limit": 60},
+    {"name": "Zenodo, OSF, and relevant domain repositories", "purpose": "data, protocol, and archival artifact discovery", "limit": 40},
+    {"name": "CNKI/Wanfang user exports only", "purpose": "optional Chinese metadata supplied by user", "limit": 0}
+  ],
+  "intended_storage": "metadata, identifiers, source URLs, access dates, hashes, and original paraphrases; no unlicensed bulk full text",
+  "blocked_actions": [
+    "authenticated scraping",
+    "paywall bypass",
+    "reuse of logged-in browsing sessions without explicit authorization",
+    "unlicensed bulk paper, book, or course download"
+  ],
+  "stopping_rules": [
+    "curate 10-20 core papers spanning recent, foundation, method/data, and contradiction/replication roles",
+    "attempt every evidence lane and record blocked or empty lanes",
+    "verify material frontier claims against primary or independent evidence where feasible",
+    "label every record by review depth and access/license status"
+  ]
+}

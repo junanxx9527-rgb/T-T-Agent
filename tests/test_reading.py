@@ -4,6 +4,7 @@ import hashlib
 import json
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 from docx import Document
@@ -93,6 +94,36 @@ class ReadingLibraryTests(unittest.TestCase):
         self.assertEqual([result.id], [item.id for item in listed])
         self.assertEqual(result.query, listed[0].query)
 
+    def test_imports_epub_in_spine_order_and_retrieves_local_evidence(self) -> None:
+        source = self.work / "methods.epub"
+        _create_epub(source)
+
+        imported = self.manager.add_document(self.project, source)
+        result = self.manager.search_evidence(
+            self.project, "竞争解释与因果识别", limit=5
+        )
+
+        self.assertEqual("epub", imported.kind)
+        self.assertIsNone(imported.page_count)
+        self.assertGreaterEqual(imported.chunk_count, 2)
+        self.assertTrue(any("not stable print pages" in item for item in imported.warnings))
+        chunks = json.loads(Path(imported.chunks_file).read_text(encoding="utf-8"))
+        locators = [item["locator_value"] for item in chunks]
+        self.assertTrue(locators[0].startswith("1:OEBPS/chapter-2.xhtml"))
+        self.assertTrue(locators[-1].startswith("2:OEBPS/chapter-1.xhtml"))
+        payload = json.loads(Path(result.candidates_file).read_text(encoding="utf-8"))
+        self.assertTrue(any("因果识别" in item["text"] for item in payload["candidates"]))
+        self.assertTrue(
+            all(item["locator_type"] == "epub-spine" for item in payload["candidates"])
+        )
+
+    def test_rejects_epub_without_package_container(self) -> None:
+        source = self.work / "broken.epub"
+        with zipfile.ZipFile(source, "w") as archive:
+            archive.writestr("mimetype", "application/epub+zip")
+        with self.assertRaisesRegex(RuntimeError, "container.xml"):
+            self.manager.add_document(self.project, source)
+
     def test_tampered_chunk_file_is_rejected_before_search(self) -> None:
         source = self.work / "paper.pdf"
         _create_pdf(source)
@@ -158,6 +189,32 @@ def _create_pdf(path: Path) -> None:
     pdf.drawString(72, 740, "The neural decoder reaches higher logical fidelity.")
     pdf.showPage()
     pdf.save()
+
+
+def _create_epub(path: Path) -> None:
+    container = """<?xml version="1.0" encoding="UTF-8"?>
+<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>"""
+    package = """<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+  <manifest>
+    <item id="c1" href="chapter-1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="c2" href="chapter-2.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine><itemref idref="c2"/><itemref idref="c1"/></spine>
+</package>"""
+    chapter_1 = """<html xmlns="http://www.w3.org/1999/xhtml"><body>
+<h1>第二章</h1><p>样本量应服务于具体推断目标与不确定性。</p></body></html>"""
+    chapter_2 = """<html xmlns="http://www.w3.org/1999/xhtml"><body>
+<h1>第一章</h1><p>研究设计必须公开竞争解释与因果识别假设。</p>
+<script>这段脚本不能进入证据。</script></body></html>"""
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("mimetype", "application/epub+zip")
+        archive.writestr("META-INF/container.xml", container)
+        archive.writestr("OEBPS/content.opf", package)
+        archive.writestr("OEBPS/chapter-1.xhtml", chapter_1)
+        archive.writestr("OEBPS/chapter-2.xhtml", chapter_2)
 
 
 def _file_hash(path: Path) -> str:

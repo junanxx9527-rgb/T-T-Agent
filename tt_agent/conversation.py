@@ -10,7 +10,9 @@ from .agent_models import utc_now
 
 
 CONVERSATION_FILE = "agent-conversation.json"
-ALLOWED_ATTACHMENT_SUFFIXES = {".docx", ".pdf", ".txt", ".md", ".json", ".ris"}
+ALLOWED_ATTACHMENT_SUFFIXES = {
+    ".docx", ".pdf", ".epub", ".txt", ".md", ".json", ".ris"
+}
 MAX_MESSAGE_CHARACTERS = 20_000
 MAX_ATTACHMENTS = 8
 

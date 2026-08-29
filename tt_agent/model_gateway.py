@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 import urllib.error
-import urllib.parse
 import urllib.request
 import uuid
 from dataclasses import asdict, dataclass, field
@@ -12,10 +11,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
+from .model_providers import (
+    normalize_provider,
+    resolve_credential_environment,
+    resolve_responses_endpoint,
+)
 from .requirements import extract_requirement_lines
 
 
-OPENAI_RESPONSES_ENDPOINT = "https://api.openai.com/v1/responses"
 ALLOWED_SCOPES = ["page", "title", "heading-1", "heading-2", "heading-3", "body", "caption"]
 ALLOWED_FIELDS = [
     "width_cm",
@@ -190,7 +193,8 @@ class ModelRequestManager:
         content = "\n".join(f"[{line.location}] {line.text}" for line in lines)
         if not content.strip():
             raise ValueError("Requirement source contains no extractable text")
-        resolved_endpoint = _validate_endpoint(provider, endpoint)
+        normalized_provider = normalize_provider(provider)
+        resolved_endpoint = resolve_responses_endpoint(normalized_provider, endpoint)
         request_id = str(uuid.uuid4())
         request_dir = Path(project_dir).resolve() / "external-requests" / request_id
         request_dir.mkdir(parents=True, exist_ok=False)
@@ -200,7 +204,7 @@ class ModelRequestManager:
         request = ExternalModelRequest(
             schema_version="1.0",
             id=request_id,
-            provider=provider,
+            provider=normalized_provider,
             endpoint=resolved_endpoint,
             model=model,
             data_scope="requirements_only",
@@ -233,7 +237,7 @@ class ModelRequestManager:
         project_dir: str | Path,
         request_id: str,
         *,
-        api_key_env: str = "OPENAI_API_KEY",
+        api_key_env: str | None = None,
         gateway: OpenAIResponsesGateway | None = None,
     ) -> ExternalModelRequest:
         request = self.load(project_dir, request_id)
@@ -250,7 +254,10 @@ class ModelRequestManager:
         request.status = "executing"
         self.save(request, project_dir)
         try:
-            api_key = os.environ.get(api_key_env)
+            credential_environment = resolve_credential_environment(
+                request.provider, api_key_env
+            )
+            api_key = os.environ.get(credential_environment)
             result = (gateway or OpenAIResponsesGateway()).generate(
                 request, content, api_key=api_key
             )
@@ -316,23 +323,6 @@ class ModelRequestManager:
         if not request_id or any(character not in "0123456789abcdef-" for character in request_id.lower()):
             raise ValueError("Invalid request id")
         return Path(project_dir).resolve() / "external-requests" / request_id / "request.json"
-
-
-def _validate_endpoint(provider: str, endpoint: str | None) -> str:
-    if provider == "openai":
-        if endpoint and endpoint != OPENAI_RESPONSES_ENDPOINT:
-            raise ValueError("The OpenAI provider uses the fixed official Responses endpoint")
-        return OPENAI_RESPONSES_ENDPOINT
-    if provider != "responses-compatible":
-        raise ValueError(f"Unsupported provider: {provider}")
-    if not endpoint:
-        raise ValueError("responses-compatible provider requires --endpoint")
-    parsed = urllib.parse.urlparse(endpoint)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise ValueError("Endpoint must be an HTTP(S) URL")
-    if parsed.scheme == "http" and parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
-        raise ValueError("Plain HTTP is allowed only for a local model endpoint")
-    return endpoint
 
 
 def _parse_structured_response(response: dict[str, Any]) -> dict[str, Any]:

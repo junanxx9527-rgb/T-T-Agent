@@ -3,11 +3,16 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import posixpath
 import re
 import uuid
+import zipfile
 from dataclasses import asdict, dataclass, field
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote, urlsplit
+from xml.etree import ElementTree
 
 from docx import Document
 from pypdf import PdfReader
@@ -21,6 +26,8 @@ LIBRARY_FILE = "library.json"
 MAX_SOURCE_BYTES = 200 * 1024 * 1024
 MAX_PDF_PAGES = 2000
 MAX_EXTRACTED_CHARACTERS = 20_000_000
+MAX_EPUB_UNCOMPRESSED_BYTES = 400 * 1024 * 1024
+MAX_EPUB_SPINE_ITEMS = 5000
 CHUNK_CHARACTERS = 1400
 CHUNK_OVERLAP = 180
 
@@ -118,8 +125,8 @@ class ReadingLibraryManager:
         if not source.is_file():
             raise FileNotFoundError(source)
         suffix = source.suffix.casefold()
-        if suffix not in {".pdf", ".docx"}:
-            raise ValueError("Reading library currently supports PDF and DOCX files")
+        if suffix not in {".pdf", ".docx", ".epub"}:
+            raise ValueError("Reading library currently supports PDF, DOCX, and EPUB files")
         size = source.stat().st_size
         if size <= 0:
             raise ValueError("Reading source is empty")
@@ -149,6 +156,9 @@ class ReadingLibraryManager:
         if suffix == ".pdf":
             chunks, metadata = _extract_pdf(source, document_id)
             kind = "pdf"
+        elif suffix == ".epub":
+            chunks, metadata = _extract_epub(source, document_id)
+            kind = "epub"
         else:
             chunks, metadata = _extract_docx(source, document_id)
             kind = "docx"
@@ -207,7 +217,7 @@ class ReadingLibraryManager:
             raise ValueError("Evidence result limit must be an integer between 1 and 50")
         documents = self.list_documents(project)
         if not documents:
-            raise RuntimeError("Reading library has no imported PDF or DOCX documents")
+            raise RuntimeError("Reading library has no imported PDF, DOCX, or EPUB documents")
 
         corpus: list[tuple[ReadingDocument, EvidenceChunk]] = []
         for document in documents:
@@ -521,6 +531,235 @@ def _extract_docx(
             "equation layout, footnotes, and tracked changes require visual verification"
         ],
     }
+
+
+def _extract_epub(
+    source: Path, document_id: str
+) -> tuple[list[EvidenceChunk], dict[str, Any]]:
+    if not zipfile.is_zipfile(source):
+        raise RuntimeError("EPUB is not a valid ZIP-based publication")
+    try:
+        archive = zipfile.ZipFile(source)
+    except (OSError, zipfile.BadZipFile) as exc:
+        raise RuntimeError("EPUB archive cannot be opened locally") from exc
+    with archive:
+        infos = archive.infolist()
+        if any(info.flag_bits & 0x1 for info in infos):
+            raise RuntimeError("Encrypted EPUB content is not imported or bypassed")
+        inflated_size = sum(info.file_size for info in infos)
+        if inflated_size > MAX_EPUB_UNCOMPRESSED_BYTES:
+            raise ValueError("EPUB exceeds the 400 MB uncompressed safety limit")
+        names = {info.filename.replace("\\", "/") for info in infos}
+        container_path = "META-INF/container.xml"
+        if container_path not in names:
+            raise RuntimeError("EPUB is missing META-INF/container.xml")
+        container = _parse_epub_xml(archive.read(container_path), "container.xml")
+        rootfile = next(
+            (
+                item.attrib.get("full-path")
+                for item in container.iter()
+                if _xml_local_name(item.tag) == "rootfile"
+                and item.attrib.get("full-path")
+            ),
+            None,
+        )
+        if not rootfile:
+            raise RuntimeError("EPUB container does not identify a package document")
+        package_path = _safe_epub_member(rootfile)
+        if package_path not in names:
+            raise RuntimeError("EPUB package document is missing")
+        package = _parse_epub_xml(archive.read(package_path), "package document")
+        package_dir = posixpath.dirname(package_path)
+        manifest: dict[str, tuple[str, str]] = {}
+        warnings: list[str] = []
+        for item in package.iter():
+            if _xml_local_name(item.tag) != "item":
+                continue
+            item_id = item.attrib.get("id")
+            href = item.attrib.get("href")
+            if not item_id or not href:
+                continue
+            parsed_href = urlsplit(href)
+            if parsed_href.scheme or parsed_href.netloc:
+                warnings.append(f"Manifest item {item_id}: external resource was not imported")
+                continue
+            member = _epub_href_member(package_dir, href)
+            manifest[item_id] = (member, item.attrib.get("media-type", ""))
+        spine_ids = [
+            item.attrib.get("idref")
+            for item in package.iter()
+            if _xml_local_name(item.tag) == "itemref" and item.attrib.get("idref")
+        ]
+        if len(spine_ids) > MAX_EPUB_SPINE_ITEMS:
+            raise ValueError(
+                f"EPUB exceeds the local {MAX_EPUB_SPINE_ITEMS}-item spine safety limit"
+            )
+        if not spine_ids:
+            raise RuntimeError("EPUB package has no readable spine order")
+
+        encrypted_members = _epub_encrypted_members(archive, names)
+        chunks: list[EvidenceChunk] = []
+        total_characters = 0
+        extracted_items = 0
+        for spine_index, item_id in enumerate(spine_ids, start=1):
+            entry = manifest.get(item_id)
+            if entry is None:
+                warnings.append(f"Spine item {spine_index}: manifest entry is missing")
+                continue
+            member, media_type = entry
+            if member in encrypted_members:
+                raise RuntimeError(
+                    "Encrypted or DRM-protected EPUB reading content is not imported or bypassed"
+                )
+            if member not in names:
+                warnings.append(f"Spine item {spine_index}: content file is missing ({member})")
+                continue
+            if not _is_epub_markup(member, media_type):
+                warnings.append(
+                    f"Spine item {spine_index}: unsupported media type {media_type or 'unknown'}"
+                )
+                continue
+            info = archive.getinfo(member)
+            if info.file_size > MAX_EXTRACTED_CHARACTERS * 4:
+                raise ValueError("A single EPUB reading item exceeds the local safety limit")
+            raw = archive.read(member)
+            text = _extract_epub_markup_text(raw)
+            if not text:
+                warnings.append(f"Spine item {spine_index}: no extractable text ({member})")
+                continue
+            extracted_items += 1
+            total_characters += len(text)
+            if total_characters > MAX_EXTRACTED_CHARACTERS:
+                raise ValueError("Extracted EPUB text exceeds the 20 million character limit")
+            chunks.extend(
+                _split_text(
+                    text,
+                    document_id=document_id,
+                    locator_type="epub-spine",
+                    locator_value=f"{spine_index}:{member}",
+                )
+            )
+        warnings.append(
+            "EPUB locations use package spine order and internal file names, not stable print pages; "
+            "figures, equations, tables, footnotes, and CSS layout require visual verification"
+        )
+        if extracted_items < len(spine_ids):
+            warnings.append(
+                f"Text was extracted from {extracted_items} of {len(spine_ids)} EPUB spine items"
+            )
+        return chunks, {
+            "page_count": None,
+            "extracted_page_count": None,
+            "text_character_count": total_characters,
+            "warnings": warnings,
+        }
+
+
+class _EpubTextParser(HTMLParser):
+    _BLOCK_TAGS = {
+        "address", "article", "aside", "blockquote", "br", "dd", "div", "dl",
+        "dt", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5",
+        "h6", "header", "hr", "li", "main", "nav", "ol", "p", "pre", "section",
+        "table", "tbody", "td", "tfoot", "th", "thead", "tr", "ul",
+    }
+    _SKIP_TAGS = {"script", "style", "svg"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.skip_depth = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        normalized = tag.casefold()
+        if normalized in self._SKIP_TAGS:
+            self.skip_depth += 1
+            return
+        if not self.skip_depth and normalized in self._BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_startendtag(
+        self, tag: str, attrs: list[tuple[str, str | None]]
+    ) -> None:
+        if not self.skip_depth and tag.casefold() in self._BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag: str) -> None:
+        normalized = tag.casefold()
+        if normalized in self._SKIP_TAGS and self.skip_depth:
+            self.skip_depth -= 1
+            return
+        if not self.skip_depth and normalized in self._BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_data(self, data: str) -> None:
+        if not self.skip_depth:
+            self.parts.append(data)
+
+
+def _parse_epub_xml(raw: bytes, label: str) -> ElementTree.Element:
+    try:
+        return ElementTree.fromstring(raw)
+    except ElementTree.ParseError as exc:
+        raise RuntimeError(f"EPUB {label} is invalid XML") from exc
+
+
+def _xml_local_name(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def _safe_epub_member(value: str) -> str:
+    cleaned = unquote(value).replace("\\", "/")
+    normalized = posixpath.normpath(cleaned)
+    if (
+        not normalized
+        or normalized in {".", ".."}
+        or normalized.startswith("/")
+        or normalized.startswith("../")
+    ):
+        raise RuntimeError("EPUB contains an unsafe internal path")
+    return normalized
+
+
+def _epub_href_member(package_dir: str, href: str) -> str:
+    parsed = urlsplit(href)
+    if parsed.scheme or parsed.netloc:
+        raise RuntimeError("EPUB manifest contains an external reading item")
+    member = posixpath.join(package_dir, parsed.path) if package_dir else parsed.path
+    return _safe_epub_member(member)
+
+
+def _epub_encrypted_members(
+    archive: zipfile.ZipFile, names: set[str]
+) -> set[str]:
+    encryption_path = "META-INF/encryption.xml"
+    if encryption_path not in names:
+        return set()
+    root = _parse_epub_xml(archive.read(encryption_path), "encryption metadata")
+    members: set[str] = set()
+    for item in root.iter():
+        if _xml_local_name(item.tag) != "CipherReference":
+            continue
+        uri = item.attrib.get("URI")
+        if uri:
+            members.add(_safe_epub_member(urlsplit(uri).path))
+    return members
+
+
+def _is_epub_markup(member: str, media_type: str) -> bool:
+    return media_type.casefold() in {"application/xhtml+xml", "text/html"} or Path(
+        member
+    ).suffix.casefold() in {".xhtml", ".html", ".htm"}
+
+
+def _extract_epub_markup_text(raw: bytes) -> str:
+    parser = _EpubTextParser()
+    try:
+        encoding = "utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
+        parser.feed(raw.decode(encoding))
+        parser.close()
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise RuntimeError("EPUB reading item is not valid UTF-8 markup") from exc
+    return _normalize_extracted_text("".join(parser.parts))
 
 
 def _split_text(

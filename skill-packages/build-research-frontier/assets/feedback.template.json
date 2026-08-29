@@ -1,0 +1,18 @@
+{
+  "snapshot_id": "",
+  "output_id": "",
+  "overall_score": 3,
+  "scores": {
+    "frontier_coverage": 3,
+    "source_quality": 3,
+    "traceability": 3,
+    "contradiction_coverage": 3,
+    "actionability": 3,
+    "noise_control": 3
+  },
+  "notes": "",
+  "locations": [],
+  "feedback_scope": "skill_workflow",
+  "failure_family": "",
+  "consent": true
+}

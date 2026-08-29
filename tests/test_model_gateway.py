@@ -153,6 +153,67 @@ class ModelGatewayTests(unittest.TestCase):
                 endpoint="http://example.com/v1/responses",
             )
 
+    def test_compatible_alias_is_persisted_as_canonical_provider(self) -> None:
+        request = self.manager.prepare(
+            self.source,
+            self.project / "alias",
+            provider="compatible",
+            model="local-model",
+            endpoint="http://127.0.0.1:8000/v1/responses",
+        )
+        self.assertEqual("responses-compatible", request.provider)
+
+    def test_compatible_provider_never_falls_back_to_openai_key(self) -> None:
+        request = self.manager.prepare(
+            self.source,
+            self.project / "compatible-key",
+            provider="responses-compatible",
+            model="compatible-model",
+            endpoint="https://example.com/v1/responses",
+        )
+        self.manager.approve(self.project / "compatible-key", request.id)
+        transport = CapturingTransport()
+
+        with patch.dict(
+            os.environ,
+            {
+                "OPENAI_API_KEY": "must-not-leave",
+                "COMPATIBLE_API_KEY": "compatible-secret",
+            },
+        ):
+            self.manager.execute(
+                self.project / "compatible-key",
+                request.id,
+                gateway=OpenAIResponsesGateway(transport),
+            )
+
+        self.assertEqual(
+            "Bearer compatible-secret",
+            transport.calls[0]["headers"]["Authorization"],
+        )
+        self.assertNotIn("must-not-leave", json.dumps(transport.calls[0]))
+
+    def test_compatible_provider_rejects_explicit_openai_key_environment(self) -> None:
+        request = self.manager.prepare(
+            self.source,
+            self.project / "wrong-key",
+            provider="responses-compatible",
+            model="compatible-model",
+            endpoint="https://example.com/v1/responses",
+        )
+        self.manager.approve(self.project / "wrong-key", request.id)
+        transport = CapturingTransport()
+
+        with self.assertRaisesRegex(ValueError, "OPENAI_API_KEY"):
+            self.manager.execute(
+                self.project / "wrong-key",
+                request.id,
+                api_key_env="OPENAI_API_KEY",
+                gateway=OpenAIResponsesGateway(transport),
+            )
+
+        self.assertFalse(transport.calls)
+
     def _prepare(self):
         return self.manager.prepare(
             self.source,

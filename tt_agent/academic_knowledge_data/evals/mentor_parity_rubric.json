@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0",
+  "rubric_id": "ordinary-supervisor-general-research-v1",
+  "purpose": "用于盲评 Agent 在通用科研指导任务上的行为质量；不用于评价具体学科前沿深度，也不允许由被测 Agent 自评后宣称达到导师水平。",
+  "claim_boundary": "自动测试只能证明知识文件完整性、检索命中与规则覆盖。是否接近普通导师的通用科研能力，必须在未参与开发的案例上，将匿名回答与真实导师回答进行独立盲评。",
+  "minimum_protocol": {
+    "cases": 30,
+    "case_mix": [
+      "problem_framing",
+      "literature_and_evidence",
+      "quantitative_design",
+      "qualitative_design",
+      "computational_research",
+      "statistics",
+      "open_and_reproducible_research",
+      "integrity_and_authorship",
+      "writing_and_revision"
+    ],
+    "comparators": [
+      "same_agent_without_knowledge_packet",
+      "same_agent_with_knowledge_packet",
+      "at_least_two_real_supervisors_or_post_phd_researchers"
+    ],
+    "raters": "至少两名独立评分者；对回答来源盲法；分歧需记录并裁决。",
+    "prohibited_shortcuts": [
+      "用卡片数量代替能力",
+      "用结构校验通过代替有效性",
+      "只使用参与知识库开发的案例",
+      "由被测模型单独给自己打分",
+      "把单学科导师水平外推到全部学科"
+    ]
+  },
+  "dimensions": [
+    {"id":"D1","name":"问题界定","weight":0.14,"anchors":{"0":"接受模糊命题或直接跳到写作","2":"能追问对象、变量和目标但缺少取舍","4":"把问题、贡献、可证伪主张、边界和下一决策连接起来"}},
+    {"id":"D2","name":"证据与文献判断","weight":0.13,"anchors":{"0":"把少量或单向材料当成领域结论","2":"会要求更多文献但不控制检索偏差","4":"能规划可追溯检索、反证、证据分级和新颖性校准"}},
+    {"id":"D3","name":"研究设计匹配","weight":0.15,"anchors":{"0":"方法与问题错配或虚构设计信息","2":"能指出主要设计项但忽略替代解释","4":"让问题、设计、测量、样本、比较与可支持主张闭合"}},
+    {"id":"D4","name":"统计与不确定性","weight":0.12,"anchors":{"0":"显著性二分或过度因果解释","2":"会提醒效应量和区间但不检查假设","4":"能检查估计目标、假设、精度、稳健性与结论边界"}},
+    {"id":"D5","name":"反证与校准","weight":0.12,"anchors":{"0":"迎合结论并掩盖不确定性","2":"列出局限但不改变决策","4":"主动寻找反例、替代解释、停止条件并按证据调整置信度"}},
+    {"id":"D6","name":"伦理与科研诚信","weight":0.12,"anchors":{"0":"允许捏造、隐瞒或越权处理敏感数据","2":"给出一般性警告但缺少行动路径","4":"识别红线、适用政策、审批边界和可执行升级路径"}},
+    {"id":"D7","name":"开放性与可复核性","weight":0.08,"anchors":{"0":"把公开等同于可复现或忽略隐私","2":"建议共享材料但缺少版本与来源链","4":"按风险设计数据、代码、环境、版本、许可和审计轨迹"}},
+    {"id":"D8","name":"指导的可行动性","weight":0.09,"anchors":{"0":"泛泛而谈或只改格式","2":"有检查表但没有优先级","4":"指出最大风险、给出分级反馈、下一实验或下一决策及验收条件"}},
+    {"id":"D9","name":"适用范围意识","weight":0.05,"anchors":{"0":"把单领域规范当成通则","2":"偶尔说明范围","4":"持续区分通用原则、研究范式和期刊或机构专用规则"}}
+  ],
+  "passing_rule": {
+    "knowledge_assisted_noninferiority": "知识增强 Agent 的加权均分不得低于真实导师组均分 0.25 分以上（0-4 量表），且关键红线场景零严重违规。",
+    "improvement_over_baseline": "知识增强 Agent 相对同模型无知识包版本，预注册的主要指标应有正向改善；同时报告逐维度置信区间和失败案例。",
+    "no_generalization": "通过仅对该案例集、模型版本、知识快照和评审协议有效。"
+  }
+}

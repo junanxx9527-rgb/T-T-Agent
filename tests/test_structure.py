@@ -8,6 +8,7 @@ from pathlib import Path
 
 from docx import Document
 from docx.oxml import OxmlElement
+from docx.shared import Pt
 
 from tt_agent.docx_utils import document_content_fingerprint, document_text
 from tt_agent.cli import main
@@ -237,6 +238,20 @@ class StructureTests(unittest.TestCase):
 
         self.assertEqual(visible_text, document_text(document))
         self.assertNotEqual(before, document_content_fingerprint(document))
+
+    def test_content_fingerprint_ignores_tab_stops_but_keeps_inline_tabs(self) -> None:
+        document = Document()
+        paragraph = document.add_paragraph("目录项")
+        before_tab_stop = document_content_fingerprint(document)
+
+        paragraph.paragraph_format.tab_stops.add_tab_stop(Pt(415.15))
+
+        self.assertEqual(before_tab_stop, document_content_fingerprint(document))
+
+        run = paragraph.add_run()
+        run.add_tab()
+
+        self.assertNotEqual(before_tab_stop, document_content_fingerprint(document))
 
     def test_cli_requires_dedicated_structure_switch(self) -> None:
         rules_path = self.work / "rules.json"

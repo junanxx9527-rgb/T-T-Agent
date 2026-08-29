@@ -5,7 +5,6 @@ import json
 import os
 import re
 import urllib.error
-import urllib.parse
 import urllib.request
 import uuid
 from dataclasses import asdict, dataclass, field
@@ -14,9 +13,13 @@ from typing import Any, Protocol
 
 from .agent_models import utc_now
 from .language import LanguageReviewManager
+from .model_providers import (
+    normalize_provider,
+    resolve_credential_environment,
+    resolve_responses_endpoint as _validate_endpoint,
+)
 
 
-OPENAI_RESPONSES_ENDPOINT = "https://api.openai.com/v1/responses"
 LANGUAGE_MODEL_DIR = "model-requests"
 LANGUAGE_CATEGORIES = ("typo", "grammar", "logic", "terminology", "clarity")
 
@@ -195,7 +198,8 @@ class LanguageModelRequestManager:
         if missing:
             raise KeyError(f"Language paragraph does not exist: {missing[0]}")
         selected = [paragraphs[key] for key in keys]
-        resolved_endpoint = _validate_endpoint(provider, endpoint)
+        normalized_provider = normalize_provider(provider)
+        resolved_endpoint = _validate_endpoint(normalized_provider, endpoint)
         cleaned_model = " ".join(model.split())
         if not cleaned_model:
             raise ValueError("Language model cannot be empty")
@@ -214,7 +218,7 @@ class LanguageModelRequestManager:
         content = input_path.read_text(encoding="utf-8")
         input_hash = _sha256_text(content)
         configuration_hash = _configuration_hash_values(
-            provider=provider,
+            provider=normalized_provider,
             endpoint=resolved_endpoint,
             model=cleaned_model,
             data_scope="selected_paragraphs_only",
@@ -227,7 +231,7 @@ class LanguageModelRequestManager:
             id=request_id,
             status="pending_approval",
             project_dir=str(project),
-            provider=provider,
+            provider=normalized_provider,
             endpoint=resolved_endpoint,
             model=cleaned_model,
             data_scope="selected_paragraphs_only",
@@ -264,7 +268,7 @@ class LanguageModelRequestManager:
         project_dir: str | Path,
         request_id: str,
         *,
-        api_key_env: str = "OPENAI_API_KEY",
+        api_key_env: str | None = None,
         api_key: str | None = None,
         gateway: LanguageModelGateway | None = None,
     ) -> LanguageModelRequest:
@@ -295,10 +299,17 @@ class LanguageModelRequestManager:
         self.save(request)
         content = Path(request.input_file).read_text(encoding="utf-8")
         try:
+            credential_environment = resolve_credential_environment(
+                request.provider, api_key_env
+            )
             result = (gateway or LanguageModelGateway()).generate(
                 request,
                 content,
-                api_key=api_key if api_key is not None else os.environ.get(api_key_env),
+                api_key=(
+                    api_key
+                    if api_key is not None
+                    else os.environ.get(credential_environment)
+                ),
             )
             request_dir = Path(request.input_file).parent
             response_path = request_dir / "response.json"
@@ -521,23 +532,6 @@ def _validate_output(parsed: dict[str, Any], paragraphs: dict[str, str]) -> None
             uncertainty["reason"], str
         ):
             raise RuntimeError("Language uncertainty question and reason must be text")
-
-
-def _validate_endpoint(provider: str, endpoint: str | None) -> str:
-    if provider == "openai":
-        if endpoint and endpoint != OPENAI_RESPONSES_ENDPOINT:
-            raise ValueError("The OpenAI provider uses the official Responses endpoint")
-        return OPENAI_RESPONSES_ENDPOINT
-    if provider != "responses-compatible":
-        raise ValueError(f"Unsupported language model provider: {provider}")
-    if not endpoint:
-        raise ValueError("responses-compatible language model requires an endpoint")
-    parsed = urllib.parse.urlparse(endpoint)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise ValueError("Language model endpoint must be an HTTP(S) URL")
-    if parsed.scheme == "http" and parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
-        raise ValueError("Plain HTTP language model is allowed only on localhost")
-    return endpoint
 
 
 def _configuration_hash(request: LanguageModelRequest) -> str:

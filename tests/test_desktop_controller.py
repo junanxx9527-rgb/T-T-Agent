@@ -106,6 +106,34 @@ class DesktopControllerTests(unittest.TestCase):
         self.assertEqual("do not overwrite", existing.read_text(encoding="utf-8"))
         self.assertFalse((self.project / "session.json").exists())
 
+    def test_reference_project_accepts_written_requirements_overlay(self) -> None:
+        reference = self.work / "template.docx"
+        requirements = self.work / "requirements.txt"
+        template = Document()
+        template.sections[0].top_margin = Cm(3.0)
+        template.add_paragraph("1 正文")
+        template.save(reference)
+        requirements.write_text("上边距为2.5cm。", encoding="utf-8")
+
+        controller = DesktopController()
+        session = controller.create_project(
+            self.paper,
+            self.project,
+            source_kind="reference",
+            source_path=reference,
+            requirements_path=requirements,
+            memory_dir=self.memory,
+        )
+
+        self.assertEqual(("reference", str(reference.resolve())), controller.source_descriptor(session))
+        self.assertTrue(Path(session.compilation_report).is_file())
+        self.assertTrue(
+            any(
+                question.kind == "choice" and question.field == "top_margin_cm"
+                for question in session.questions
+            )
+        )
+
     def test_invalid_rules_do_not_leave_a_half_project(self) -> None:
         self.project.mkdir()
         invalid_rules = self.work / "invalid-rules.json"

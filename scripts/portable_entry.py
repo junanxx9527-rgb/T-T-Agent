@@ -60,6 +60,7 @@ def collect_capabilities_report(root: Path) -> dict[str, Any]:
     bootstrap = service.bootstrap()
     tool_names = {item["name"] for item in bootstrap["agent_tools"]}
     required_tools = {
+        "knowledge.build_guidance",
         "format.answer_question",
         "format.next_stage",
         "format.review_stage",
@@ -74,6 +75,18 @@ def collect_capabilities_report(root: Path) -> dict[str, Any]:
     local_action = local_chat["conversation"]["messages"][-1]["action"]
     local_route_ok = local_action == {"type": "start_task", "kind": "format"}
     local_network_ok = local_chat["conversation"]["network_used"] is False
+
+    knowledge_status = service.knowledge_status()
+    knowledge_chat = service.chat_send(
+        "导师式分析 观察性研究中的相关能否写成因果结论"
+    )
+    knowledge_message = knowledge_chat["conversation"]["messages"][-1]
+    knowledge_ok = bool(
+        knowledge_status.get("status") == "ready"
+        and knowledge_status.get("card_count", 0) >= 30
+        and knowledge_message.get("action", {}).get("type") == "knowledge_guidance"
+        and knowledge_chat["conversation"]["network_used"] is False
+    )
 
     smoke_document = data_root / "stateful-chat-smoke.docx"
     document = Document()
@@ -229,6 +242,7 @@ def collect_capabilities_report(root: Path) -> dict[str, Any]:
         "conversation_capability": bootstrap["capabilities"].get("conversation") is True,
         "planner_capability": bootstrap["capabilities"].get("conversation_model_planner") is True,
         "tool_manifest": required_tools.issubset(tool_names),
+        "academic_knowledge_without_network": knowledge_ok,
         "compatible_credential_allowlisted": "COMPATIBLE_API_KEY" in ALLOWED_CREDENTIALS,
         "local_route_without_network": local_route_ok and local_network_ok,
         "stateful_format_answer_without_network": stateful_chat_ok,

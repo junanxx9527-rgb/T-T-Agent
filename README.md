@@ -1,5 +1,15 @@
 # T-T Agent
 
+研究方向前沿能力的入口见 [研究方向前沿 Skill](docs/RESEARCH_FRONTIER_SKILL.md)。它接受一个研究方向，在精确查询预览获批后检索公开前沿资料，并把论文、数据、实验、矛盾证据和候选空白沉淀到本地方向知识库。
+
+从原始要求、证据、写作到最终 DOCX 验收的升级说明见
+[完整学术交付升级](docs/ACADEMIC_DELIVERY_UPGRADE.md)；项目 Skill 入口为
+`.agents/skills/complete-academic-delivery/`。
+
+项目不以格式工具为终点。模型可替换的学术工作内核、导师方法沉淀、研究/证据/写作/格式
+分层和长期验收边界见 [T-T Academic Core 长期愿景](docs/ACADEMIC_CORE_VISION.md)。Codex 是
+首选控制器之一，不是唯一运行条件。
+
 T-T Agent is a local-first academic document compliance engine. The first MVP
 focuses on deterministic DOCX inspection and repair, with reusable, versioned
 format rule packs.
@@ -7,6 +17,13 @@ format rule packs.
 ## Current capabilities
 
 - Extract a reusable rule pack from a reference DOCX.
+- Learn paragraph typography by Word section and conservative semantic region so
+  cover and body rules do not collide merely because they share a style name or section.
+- Combine a controlling reference DOCX with explicit written requirements; expose
+  field-level conflicts and rebuild the execution plan after the user's decision.
+- Save a final template-fidelity report for reference-DOCX projects; deterministic
+  structure checks remain explicitly separate from rendered-page acceptance. Such
+  projects stop in `final_review` until Word/WPS or PDF output is explicitly accepted.
 - Inspect page margins, paragraph layout, and run-level typography.
 - Control heading/body pagination with keep-with-next, keep-together, widow control, and page-break-before rules.
 - Apply section-aware header/footer distances, different-first-page settings, page-number formats/restarts, and alignment of existing PAGE fields.
@@ -20,10 +37,19 @@ format rule packs.
   local full-text evidence, synthesis approval, and language-candidate review.
 - Drive tasks through a locally persisted natural-language conversation, with
   file/output controls and approvals embedded in the Agent thread.
+- Attach research, format, and language child projects to one persistent real-task
+  Evaluation Run with redacted RPC trace, candidate/confirmed issues, human
+  interventions, failures, artifact lineage, stage snapshots, and Markdown reports.
 - Use an optional hash-bound API conversation planner for free-form requests;
   preview exact user data first, then separately confirm any proposed tool.
+- Use a hash-verified, fully local general academic-supervision knowledge snapshot
+  for problem framing, literature judgment, study design, statistics, reproducibility,
+  integrity, writing, and mentor-style review. See
+  [`docs/ACADEMIC_KNOWLEDGE_BASE.md`](docs/ACADEMIC_KNOWLEDGE_BASE.md).
 - Manage model endpoints and Windows current-user DPAPI-encrypted API keys without
   returning plaintext credentials through the local RPC API.
+- Resolve all model providers through one capability and credential contract; compatible
+  endpoints can never inherit `OPENAI_API_KEY` and must use an independent credential.
 - Compile common TXT, Markdown, DOCX, and text-PDF requirements into traceable rules.
 - Check figure/table caption placement and continuous figure, table, and equation numbering.
 - Check and conservatively repair uppercase Roman table numbering such as `TABLE I`.
@@ -60,12 +86,13 @@ when dependencies change.
 The React/WebView2 workspace uses conversation as its primary interaction and keeps
 the format, research, and language surfaces as precise execution and audit views.
 It supports creating or reopening local projects. The format surface supports selecting a
-requirements file/reference DOCX/catalog template/rule pack/hash-verified private rule,
+requirements file/reference DOCX/catalog template/rule pack/hash-verified private rule;
+the service layer can also combine a reference DOCX with written requirements,
 reviewing every permission question, running exactly one verified stage at a time,
 opening its DOCX and audit, explicitly accepting or rejecting it with a note, and
 opening the template preview, final DOCX, PDF, audit report, or project folder.
 
-The research surface prepares query approvals, imports RIS and local PDF/DOCX files,
+The research surface prepares query approvals, imports RIS and local PDF/DOCX/EPUB files,
 shows local evidence excerpts, and creates separately approved synthesis requests. The
 language surface reviews local candidates and lets the user select exact paragraphs for
 a separately approved model request. It never
@@ -81,6 +108,36 @@ are in [`docs/WEB_WORKSPACE.md`](docs/WEB_WORKSPACE.md),
 [`docs/AGENT_CONVERSATION.md`](docs/AGENT_CONVERSATION.md), and
 [`docs/FRONTEND_PRODUCT_RESEARCH.md`](docs/FRONTEND_PRODUCT_RESEARCH.md).
 
+## Real-task evaluation runs
+
+An Evaluation Run is a sidecar around existing research, format, and language
+projects; it does not replace their session files or change Agent behavior. Create
+the run root first, then place normal Agent project directories beneath it. Any
+allowlisted workspace RPC issued inside an active run is recorded with a redacted
+input/result summary. In a project conversation, `/issue 这里把推断当成了事实`
+creates a Candidate Issue linked to the current stage and recent observable context.
+
+```powershell
+.\.venv\Scripts\python.exe -m tt_agent evaluation create `
+  --run "output/course-projects/B001" `
+  --id B001 `
+  --name "HUTB AI Market Research Course Project" `
+  --course-task "湖南工商大学《人工智能市场调研》课程设计" `
+  --repo . `
+  --source "D:\path\to\course-guide.pdf"
+
+.\.venv\Scripts\python.exe -m tt_agent evaluation activate --run "output/course-projects/B001"
+.\.venv\Scripts\python.exe -m tt_agent evaluation status --run "output/course-projects/B001"
+.\.venv\Scripts\python.exe -m tt_agent evaluation report --run "output/course-projects/B001"
+```
+
+The baseline records the Git commit, dirty-worktree evidence, source-tree hash,
+Agent version, model configuration state, and course-source hashes. Trace data and
+Issue data remain separate. Secrets are redacted by key and common token patterns;
+hidden model reasoning is neither requested nor stored. See
+[`docs/EVALUATION_RUNS.md`](docs/EVALUATION_RUNS.md) and
+[`docs/B001_EVALUATION_READINESS.md`](docs/B001_EVALUATION_READINESS.md).
+
 New projects require a new or empty destination directory, so unrelated files cannot
 be mixed into an Agent project. Result menu entries follow the files that actually
 exist, and a failed local conversion can be retried without rerunning document repair:
@@ -88,6 +145,19 @@ exist, and a failed local conversion can be retried without rerunning document r
 ```powershell
 python -m tt_agent agent retry-pdf --project output/my-paper --provider wps
 ```
+
+分页调整后可只刷新目录页码，并把结果写入新文档：
+
+```powershell
+python -m tt_agent refresh-toc-pages paper.docx `
+  --output paper.toc-refreshed.docx `
+  --provider wps `
+  --report toc-refresh.json
+```
+
+该命令只更新目录的缓存页码，拒绝覆盖源 DOCX，并验证目录之外的文字保持不变。
+格式要求中的“摘要与正文分页、参考文献另起一页、附录另起一页”会编译为语义化段前分页规则；
+“单一附录不使用字母编号”会进入需显式文字修复授权的检查项。
 
 PDF commands accept `--provider auto|word|wps`. `auto` tries Word and then WPS,
 validates the PDF header and page boxes, protects the source DOCX hash, and records
@@ -107,6 +177,12 @@ copy. The build is reproduced with `scripts/build_windows_portable.ps1 -Clean`; 
 runs the frozen environment, template-catalog, and conversation-capability checks,
 then compares the packaged executable hash after extraction. See
 [`docs/WINDOWS_PORTABLE.md`](docs/WINDOWS_PORTABLE.md).
+
+Inspect the source build's provider contracts without sending data or reading credentials:
+
+```powershell
+python -m tt_agent model providers
+```
 
 Source installations can run the same environment check directly:
 
@@ -200,21 +276,24 @@ python -m tt_agent research import-ris cnki-export.ris `
 ```
 
 Only query text and configured provider credentials leave the machine during an
-approved search. Local DOCX/PDF files, paper full text, and RIS content are excluded.
+approved search. Local DOCX/PDF/EPUB files, paper full text, and RIS content are excluded.
 The current output is a deduplicated metadata report, not full-text reading or an
 evidence-backed literature review. See [`docs/RESEARCH_MODULE.md`](docs/RESEARCH_MODULE.md).
 
-Authorized local PDF/DOCX files can be added to the same project and searched for
-page- or paragraph-located evidence without a network call:
+Authorized local PDF/DOCX/EPUB files can be added to the same project and searched for
+page-, paragraph-, or EPUB-spine-located evidence without a network call:
 
 ```powershell
 python -m tt_agent research add-document paper.pdf --project output/my-research
+python -m tt_agent research add-document methods.epub --project output/my-research
 python -m tt_agent research reading-status --project output/my-research
 python -m tt_agent research search-evidence "How is logical fidelity measured?" `
   --project output/my-research --limit 12
 ```
 
-Every source, chunk file, and evidence excerpt is hash-verified. Image-only PDF
+Every source, chunk file, and evidence excerpt is hash-verified. EPUB import follows the
+package spine and refuses encrypted reading content; its internal locations are not stable
+print page numbers. Image-only PDF
 pages and layout-sensitive figures, equations, or tables remain explicit visual
 review items; lexical evidence candidates are not presented as proven claims.
 
@@ -358,6 +437,25 @@ new project and requires the normal confirmation workflow.
 
 Use `--reference known-good.docx` instead of `--rules` to let the Agent extract
 a draft rule pack first. Draft rules always require confirmation before use.
+
+When a DOCX template and written requirements jointly control the delivery, pass both:
+
+```powershell
+python -m tt_agent agent start paper.docx `
+  --reference course-template.docx `
+  --requirements-overlay report-format-requirements.pdf `
+  --project output/my-paper
+```
+
+Conflicting fields become explicit choices. After generation, reference-based projects
+remain in `final_review`; inspect the actual Word/WPS or PDF rendering before recording:
+
+```powershell
+python -m tt_agent agent review-final --project output/my-paper --accept `
+  --note "Checked cover, page breaks, tables, and page numbers in Word."
+```
+
+Rejected or unreviewed reference rules are not promoted to private rule memory.
 
 The Agent can also compile common formatting language from TXT, Markdown, DOCX,
 or PDF requirement files:

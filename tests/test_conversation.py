@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -391,6 +392,33 @@ class ConversationTests(unittest.TestCase):
             imported_reading["conversation"]["messages"][-1]["content"],
         )
 
+    def test_research_chat_imports_epub_locally_from_the_real_attachment_entry(self) -> None:
+        project = self.work / "research-epub-attachment"
+        self.service.dispatch(
+            "research.create",
+            {
+                "idea": "学术研究方法",
+                "project_dir": str(project),
+                "providers": ["crossref"],
+            },
+        )
+        epub = self.work / "methods.epub"
+        _create_epub(epub)
+
+        imported = self.service.dispatch(
+            "agent.chat_send",
+            {
+                "content": "把这本 EPUB 加入本地全文库",
+                "project_dir": str(project),
+                "attachments": [str(epub)],
+            },
+        )
+
+        self.assertEqual(1, len(imported["workspace"]["documents"]))
+        self.assertEqual("epub", imported["workspace"]["documents"][0]["kind"])
+        self.assertFalse(imported["conversation"]["network_used"])
+        self.assertIn("没有把附件发送给模型", imported["conversation"]["messages"][-1]["content"])
+
     def test_research_attachment_without_import_command_stays_local_and_unread(self) -> None:
         project = self.work / "research-attachment-guidance"
         self.service.dispatch(
@@ -502,6 +530,24 @@ class ConversationTests(unittest.TestCase):
                 "agent.chat_send",
                 {"content": "附件", "attachments": [str(executable)]},
             )
+
+def _create_epub(path: Path) -> None:
+    container = """<?xml version="1.0" encoding="UTF-8"?>
+<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>"""
+    package = """<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+  <manifest><item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest>
+  <spine><itemref idref="chapter"/></spine>
+</package>"""
+    chapter = """<html xmlns="http://www.w3.org/1999/xhtml"><body>
+<h1>研究方法</h1><p>研究问题、证据与设计需要相互匹配。</p></body></html>"""
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("mimetype", "application/epub+zip")
+        archive.writestr("META-INF/container.xml", container)
+        archive.writestr("OEBPS/content.opf", package)
+        archive.writestr("OEBPS/chapter.xhtml", chapter)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,17 @@
+{
+  "files": {
+    "SKILL.md": "927794d6266812b6ef24670349011976ac5af72dd7b3ef83fe25aadd9582e82d",
+    "agents/openai.yaml": "0070295475d1cc35936be3e3ab50c841cc34f15503fb6decfbd913c6c435882b",
+    "assets/agentic-ai-query-preview.example.json": "01b0a35f4e5b5c19ab8a84034c7ab69d7c1c3326ceed5acd74521892d1d278d6",
+    "assets/feedback.template.json": "45d6dd0f135492adc1b63f756ad9d93d2bc72b8ea573dcfea27a143ab3f6512b",
+    "assets/record.template.json": "5c2924a0e7c835245b7cc8189ca930289c52850af2d56ed1309995bd710eb41f",
+    "references/adaptive-lifecycle.md": "4f5371a263f0e427080dbb56ab75e34e5587a6d4e338757f01f235d5dfe4daf1",
+    "references/knowledge-contract.md": "8497e40de09a104288d15a0816d902f0a4f082f9624196be931b6bc0f46e0260",
+    "references/source-policy.md": "fe6115221e2be12c3eed817a69ae336501e43e72e006498b0905332b6c3bd714",
+    "references/workflow.md": "14cae5ccdea3b3711e8d7a18b39701bb0cb05ab4d9d489da9a79748375a0124d",
+    "scripts/frontier_lab.py": "a5522371666ec095556420c69f2ba9d1f4eb711b4aaebe99e10f93a5ae36c05e"
+  },
+  "schema_version": "1.0",
+  "source": "E:\\codex-project\\T-T Agent\\skill-packages\\build-research-frontier",
+  "target": "E:\\codex-project\\T-T Agent\\.agents\\skills\\build-research-frontier"
+}

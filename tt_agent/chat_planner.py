@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 import json
 import urllib.error
-import urllib.parse
 import urllib.request
 import uuid
 from dataclasses import asdict, dataclass, field
@@ -11,9 +10,12 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from .agent_models import utc_now
+from .model_providers import (
+    normalize_provider,
+    resolve_responses_endpoint as validate_endpoint,
+)
 
 
-OPENAI_RESPONSES_ENDPOINT = "https://api.openai.com/v1/responses"
 PLANNER_HOME_DIR = "planner-requests"
 PLANNER_WORKSPACE_DIR = "agent-planner"
 MAX_CONTEXT_MESSAGES = 6
@@ -21,9 +23,11 @@ MAX_PLANNER_INPUT_CHARACTERS = 50_000
 
 PLANNER_TOOL_NAMES = (
     "none",
+    "knowledge.build_guidance",
     "format.answer_question",
     "format.next_stage",
     "format.review_stage",
+    "format.review_final",
     "format.retry_pdf",
     "research.approve_query",
     "research.run_approved_query",
@@ -156,7 +160,8 @@ class ChatPlannerGateway:
                 "missing or the request is ambiguous, set needs_clarification to true, use tool "
                 "name none, and ask one concise question in Chinese. When answering a pending "
                 "format question, copy its exact id and one valid answer value. For a home conversation, "
-                "classify the task intent but do not propose a workspace tool. The message must "
+                "classify the task intent; the only tool allowed without a workspace is the local "
+                "knowledge.build_guidance tool. The message must "
                 "be concise Chinese. Unused tool arguments must be empty strings or false."
             ),
             "input": content,
@@ -469,32 +474,6 @@ class ChatPlannerManager:
         return self._request_dir(project_dir, request_id) / "request.json"
 
 
-def normalize_provider(provider: str) -> str:
-    cleaned = str(provider).strip().casefold()
-    if cleaned == "compatible":
-        return "responses-compatible"
-    if cleaned not in {"openai", "responses-compatible"}:
-        raise ValueError(f"Unsupported model provider: {provider}")
-    return cleaned
-
-
-def validate_endpoint(provider: str, endpoint: str | None) -> str:
-    normalized = normalize_provider(provider)
-    if normalized == "openai":
-        if endpoint and endpoint != OPENAI_RESPONSES_ENDPOINT:
-            raise ValueError("The OpenAI provider uses the fixed official Responses endpoint")
-        return OPENAI_RESPONSES_ENDPOINT
-    if not endpoint:
-        raise ValueError("A Responses-compatible provider requires an endpoint")
-    cleaned = endpoint.strip()
-    parsed = urllib.parse.urlparse(cleaned)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise ValueError("Endpoint must be an HTTP(S) URL")
-    if parsed.scheme == "http" and parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
-        raise ValueError("Plain HTTP is allowed only for a local model endpoint")
-    return cleaned
-
-
 def _recent_messages(messages: list[dict[str, Any]], current_id: str) -> list[dict[str, str]]:
     recent: list[dict[str, str]] = []
     for item in messages:
@@ -555,12 +534,16 @@ def _tools_for_workspace(
     tools: list[dict[str, str]], workspace: dict[str, Any] | None
 ) -> list[dict[str, str]]:
     if workspace is None:
-        return []
+        return [
+            {"name": item["name"], "scope": item["scope"], "description": item["description"]}
+            for item in tools
+            if item["name"] == "knowledge.build_guidance"
+        ]
     prefix = f"{workspace['kind']}."
     return [
         {"name": item["name"], "scope": item["scope"], "description": item["description"]}
         for item in tools
-        if item["name"].startswith(prefix)
+        if item["name"].startswith(prefix) or item["name"] == "knowledge.build_guidance"
     ]
 
 
@@ -603,10 +586,10 @@ def _validate_plan(plan: dict[str, Any], input_payload: dict[str, Any]) -> None:
     available = {item["name"] for item in input_payload.get("available_tools", [])}
     if tool["name"] != "none" and tool["name"] not in available:
         raise RuntimeError("Conversation model proposed a tool outside the active workspace")
-    if tool["name"] == "research.search_local_evidence":
+    if tool["name"] in {"research.search_local_evidence", "knowledge.build_guidance"}:
         query = " ".join(tool["query"].split())
         if not query or len(query) > 2_000:
-            raise RuntimeError("Local evidence query must contain 1 to 2000 characters")
+            raise RuntimeError("Local knowledge or evidence query must contain 1 to 2000 characters")
     if tool["name"] == "format.answer_question":
         pending = {
             item["id"]: item

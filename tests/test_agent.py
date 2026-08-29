@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import tempfile
 import unittest
@@ -7,7 +8,7 @@ from io import BytesIO
 from pathlib import Path
 
 from docx import Document
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
@@ -121,6 +122,176 @@ class AgentTests(unittest.TestCase):
             document_text(Document(completed.final_document)),
         )
         self.assertEqual("completed", completed.state)
+
+    def test_reference_run_writes_template_fidelity_gate(self) -> None:
+        reference = self.work / "controlling-template.docx"
+        template = Document()
+        paragraph = template.add_paragraph("Template-shaped content", style="Normal")
+        paragraph.runs[0].font.size = Pt(16)
+        template.save(reference)
+        paper = Document(reference)
+        paper.paragraphs[0].runs[0].font.size = Pt(10)
+        paper.save(self.source)
+
+        agent = AcademicFormatAgent()
+        session = agent.start(
+            self.source,
+            self.project,
+            reference_path=reference,
+            memory_dir=self.memory,
+        )
+        for question in session.pending_questions:
+            answer = "no" if question.id == "apply-character-changes" else "yes"
+            agent.answer(self.project, question.id, answer)
+
+        completed = agent.run(self.project)
+
+        self.assertTrue(Path(completed.template_fidelity_report).is_file())
+        fidelity = json.loads(
+            Path(completed.template_fidelity_report).read_text(encoding="utf-8")
+        )
+        self.assertEqual("PASS", fidelity["status"])
+        self.assertFalse(fidelity["checks"]["pixel_or_render_equivalence"])
+        self.assertTrue(
+            any(event.action == "template_fidelity_checked" for event in completed.events)
+        )
+        self.assertEqual("final_review", completed.state)
+        self.assertEqual("pending", completed.final_review_status)
+        acceptance = json.loads(
+            Path(completed.final_acceptance_report).read_text(encoding="utf-8")
+        )
+        self.assertTrue(acceptance["visual_review_required"])
+        self.assertFalse(acceptance["visual_review_completed"])
+        self.assertEqual([], list(self.memory.glob("*.json")))
+
+        accepted = agent.review_final_delivery(
+            self.project,
+            accepted=True,
+            note="已在 Word 中检查封面和分页。",
+        )
+        self.assertEqual("completed", accepted.state)
+        self.assertEqual("accepted", accepted.final_review_status)
+        self.assertTrue(list(self.memory.glob("*.json")))
+        acceptance = json.loads(
+            Path(accepted.final_acceptance_report).read_text(encoding="utf-8")
+        )
+        self.assertTrue(acceptance["accepted"])
+        self.assertEqual(
+            hashlib.sha256(Path(accepted.final_document).read_bytes()).hexdigest(),
+            acceptance["final_document_sha256"],
+        )
+
+    def test_reference_and_written_requirements_conflict_only_in_body_region(self) -> None:
+        reference = self.work / "course-template.docx"
+        requirements = self.work / "course-requirements.txt"
+        template = Document()
+        cover = template.add_paragraph("《人工智能市场调研》课程设计报告", style="Normal")
+        cover.runs[0].font.size = Pt(18)
+        boundary = template.add_paragraph()
+        boundary.add_run().add_break(WD_BREAK.PAGE)
+        body = template.add_paragraph("1 调研背景", style="Normal")
+        body.runs[0].font.size = Pt(12)
+        template.save(reference)
+        requirements.write_text("正文使用四号。", encoding="utf-8")
+        paper = Document(reference)
+        paper.paragraphs[0].runs[0].font.size = Pt(9)
+        paper.paragraphs[-1].runs[0].font.size = Pt(9)
+        paper.save(self.source)
+
+        agent = AcademicFormatAgent()
+        session = agent.start(
+            self.source,
+            self.project,
+            reference_path=reference,
+            requirements_path=requirements,
+            memory_dir=self.memory,
+        )
+        conflicts = [
+            question
+            for question in session.questions
+            if question.kind == "choice" and question.field == "font_size_pt"
+        ]
+        self.assertEqual(1, len(conflicts))
+        self.assertIn("body", conflicts[0].scope)
+        rules = json.loads(Path(session.rule_pack_path).read_text(encoding="utf-8"))
+        cover_rule = next(
+            item for item in rules["paragraphs"] if item["selector"]["region_names"] == ["cover"]
+        )
+        self.assertEqual(18.0, cover_rule["font_size_pt"])
+
+        for question in session.pending_questions:
+            if question.id == conflicts[0].id:
+                answer = "14 磅（四号）"
+            elif question.kind == "confirmation":
+                answer = "yes"
+            else:
+                continue
+            agent.answer(self.project, question.id, answer)
+        completed = agent.run(self.project)
+
+        repaired = Document(completed.final_document)
+        self.assertAlmostEqual(18.0, repaired.paragraphs[0].runs[0].font.size.pt, places=1)
+        self.assertAlmostEqual(14.0, repaired.paragraphs[-1].runs[0].font.size.pt, places=1)
+        report = json.loads(Path(completed.compilation_report).read_text(encoding="utf-8"))
+        self.assertEqual(1, report["summary"]["conflict_count"])
+
+    def test_authorized_written_margin_override_is_not_template_blocker(self) -> None:
+        reference = self.work / "margin-template.docx"
+        requirements = self.work / "margin-requirements.txt"
+        template = Document()
+        template.sections[0].top_margin = Cm(3.0)
+        template.add_paragraph("1 正文", style="Normal")
+        template.save(reference)
+        requirements.write_text("上边距为2.5cm。", encoding="utf-8")
+        Document(reference).save(self.source)
+
+        agent = AcademicFormatAgent()
+        session = agent.start(
+            self.source,
+            self.project,
+            reference_path=reference,
+            requirements_path=requirements,
+            memory_dir=self.memory,
+        )
+        conflict = next(
+            question
+            for question in session.questions
+            if question.kind == "choice" and question.field == "top_margin_cm"
+        )
+        answered: set[str] = set()
+        while True:
+            session = agent.load(self.project)
+            pending = [item for item in session.pending_questions if item.id not in answered]
+            if not pending:
+                break
+            for question in pending:
+                if question.id == conflict.id:
+                    agent.answer(self.project, question.id, "2.5 厘米")
+                elif question.kind == "confirmation":
+                    agent.answer(self.project, question.id, "yes")
+                else:
+                    self.fail(f"Unexpected unresolved question: {question.id}")
+                answered.add(question.id)
+        replanned = agent.load(self.project)
+        self.assertIn("page", {stage.category for stage in replanned.stages})
+        self.assertTrue(
+            any(
+                event.action == "plan_refreshed_after_rule_resolution"
+                for event in replanned.events
+            )
+        )
+        completed = agent.run(self.project)
+
+        self.assertAlmostEqual(
+            2.5,
+            Document(completed.final_document).sections[0].top_margin.cm,
+            places=1,
+        )
+        fidelity = json.loads(
+            Path(completed.template_fidelity_report).read_text(encoding="utf-8")
+        )
+        self.assertEqual("PASS", fidelity["status"])
+        self.assertEqual(1, fidelity["summary"]["authorized_difference_count"])
 
     def test_rejected_rule_pack_cancels_without_modifying_document(self) -> None:
         agent = AcademicFormatAgent()

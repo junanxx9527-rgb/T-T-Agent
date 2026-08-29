@@ -7,6 +7,14 @@ from .models import FormatRulePack
 
 
 SUPPORTED_SCHEMA_VERSION = "1.0"
+SUPPORTED_SEMANTIC_REGIONS = {
+    "cover",
+    "front_matter",
+    "body",
+    "references",
+    "appendix",
+    "review_sheet",
+}
 
 
 def load_rule_pack(path: str | Path) -> FormatRulePack:
@@ -33,6 +41,11 @@ def validate_rule_pack(rule_pack: FormatRulePack) -> None:
         )
     if not rule_pack.id.strip() or not rule_pack.name.strip():
         raise ValueError("Rule pack id and name must not be empty")
+    if (
+        rule_pack.page.update_fields_on_open is not None
+        and not isinstance(rule_pack.page.update_fields_on_open, bool)
+    ):
+        raise ValueError("Page update_fields_on_open must be boolean or null")
     section_ids: set[str] = set()
     claimed_sections: set[int] = set()
     all_sections_count = 0
@@ -50,6 +63,21 @@ def validate_rule_pack(rule_pack: FormatRulePack) -> None:
             if number in claimed_sections:
                 raise ValueError(f"Section {number} is selected by multiple override rules")
             claimed_sections.add(number)
+        for field_name in (
+            "page_width_cm",
+            "page_height_cm",
+            "top_margin_cm",
+            "bottom_margin_cm",
+            "left_margin_cm",
+            "right_margin_cm",
+        ):
+            value = getattr(rule, field_name)
+            if value is not None and (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not 0 < value <= 100
+            ):
+                raise ValueError(f"Section {field_name} must be between 0 and 100 cm")
         if rule.header_distance_cm is not None and not 0 <= rule.header_distance_cm <= 10:
             raise ValueError("header_distance_cm must be between 0 and 10")
         if rule.footer_distance_cm is not None and not 0 <= rule.footer_distance_cm <= 10:
@@ -123,6 +151,14 @@ def validate_rule_pack(rule_pack: FormatRulePack) -> None:
         seen.add(rule.id)
         if not rule.selector.style_names and not rule.selector.text_pattern:
             raise ValueError(f"Paragraph rule {rule.id!r} has no selector")
+        for number in rule.selector.section_numbers:
+            if isinstance(number, bool) or not isinstance(number, int) or number < 1:
+                raise ValueError("Paragraph selector section numbers must be positive integers")
+        unknown_regions = set(rule.selector.region_names) - SUPPORTED_SEMANTIC_REGIONS
+        if unknown_regions:
+            raise ValueError(
+                f"Unsupported paragraph semantic region: {sorted(unknown_regions)[0]}"
+            )
         if rule.line_spacing is not None and rule.line_spacing_pt is not None:
             raise ValueError("line_spacing and line_spacing_pt are mutually exclusive")
         if (
@@ -132,15 +168,33 @@ def validate_rule_pack(rule_pack: FormatRulePack) -> None:
             raise ValueError(
                 "first_line_indent_chars and first_line_indent_pt are mutually exclusive"
             )
-        for field_name in ("line_spacing_pt", "first_line_indent_pt"):
+        for field_name in (
+            "line_spacing_pt",
+            "left_indent_pt",
+            "right_tab_stop_pt",
+            "first_line_indent_pt",
+        ):
             value = getattr(rule, field_name)
+            maximum = 1000 if field_name == "right_tab_stop_pt" else 200
             if value is not None and (
                 isinstance(value, bool)
                 or not isinstance(value, (int, float))
                 or value < 0
-                or value > 200
+                or value > maximum
             ):
-                raise ValueError(f"{field_name} must be between 0 and 200")
+                raise ValueError(f"{field_name} must be between 0 and {maximum}")
+        if rule.right_tab_leader not in {None, "spaces", "dots"}:
+            raise ValueError("right_tab_leader must be spaces, dots, or null")
+        if rule.right_tab_leader is not None and rule.right_tab_stop_pt is None:
+            raise ValueError("right_tab_leader requires right_tab_stop_pt")
+        if rule.number_separator_spaces is not None and (
+            isinstance(rule.number_separator_spaces, bool)
+            or not isinstance(rule.number_separator_spaces, int)
+            or not 1 <= rule.number_separator_spaces <= 8
+        ):
+            raise ValueError("number_separator_spaces must be an integer between 1 and 8")
+        if not isinstance(rule.sync_style_layout, bool):
+            raise ValueError("sync_style_layout must be boolean")
     table_ids: set[str] = set()
     all_geometry_count = 0
     for rule in rule_pack.tables:

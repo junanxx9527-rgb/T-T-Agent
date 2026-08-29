@@ -13,6 +13,7 @@ class PageRule:
     bottom_cm: float | None = None
     left_cm: float | None = None
     right_cm: float | None = None
+    update_fields_on_open: bool | None = None
 
 
 @dataclass(slots=True)
@@ -26,6 +27,12 @@ class SectionRule:
     id: str
     label: str
     selector: SectionSelector
+    page_width_cm: float | None = None
+    page_height_cm: float | None = None
+    top_margin_cm: float | None = None
+    bottom_margin_cm: float | None = None
+    left_margin_cm: float | None = None
+    right_margin_cm: float | None = None
     header_distance_cm: float | None = None
     footer_distance_cm: float | None = None
     different_first_page: bool | None = None
@@ -58,6 +65,8 @@ class FigureRule:
 class ParagraphSelector:
     style_names: list[str] = field(default_factory=list)
     text_pattern: str | None = None
+    section_numbers: list[int] = field(default_factory=list)
+    region_names: list[str] = field(default_factory=list)
 
 
 @dataclass(slots=True)
@@ -76,8 +85,13 @@ class ParagraphRule:
     line_spacing_pt: float | None = None
     space_before_pt: float | None = None
     space_after_pt: float | None = None
+    left_indent_pt: float | None = None
+    right_tab_stop_pt: float | None = None
+    right_tab_leader: str | None = None
     first_line_indent_chars: float | None = None
     first_line_indent_pt: float | None = None
+    number_separator_spaces: int | None = None
+    sync_style_layout: bool = False
     paragraph_borders: bool | None = None
     keep_with_next: bool | None = None
     keep_together: bool | None = None

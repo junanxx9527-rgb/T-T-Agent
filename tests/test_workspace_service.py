@@ -38,7 +38,10 @@ class WorkspaceServiceTests(unittest.TestCase):
         self.assertTrue(payload["capabilities"]["format"])
         self.assertTrue(payload["capabilities"]["research_metadata"])
         self.assertTrue(payload["capabilities"]["conversation"])
+        self.assertTrue(payload["capabilities"]["academic_supervision_knowledge"])
         self.assertTrue(any(item["name"] == "research.run_approved_query" for item in payload["agent_tools"]))
+        self.assertTrue(any(item["name"] == "knowledge.build_guidance" for item in payload["agent_tools"]))
+        self.assertEqual("ready", payload["academic_knowledge"]["status"])
         self.assertEqual(
             "explicit_per_request_approval",
             payload["privacy"]["network_policy"],
@@ -49,6 +52,23 @@ class WorkspaceServiceTests(unittest.TestCase):
         self.assertTrue(
             all(isinstance(value, bool) for value in payload["credential_status"].values())
         )
+
+    def test_academic_knowledge_rpc_and_explicit_chat_route_are_local(self) -> None:
+        status = self.service.dispatch("knowledge.status")
+        packet = self.service.dispatch(
+            "knowledge.guide",
+            {"query": "观察性相关能否证明因果", "limit": 6},
+        )
+        chat = self.service.dispatch(
+            "agent.chat_send",
+            {"content": "导师式分析 观察性相关能否证明因果"},
+        )
+
+        self.assertEqual("ready", status["status"])
+        self.assertIn("AK-DES-002", {item["card_id"] for item in packet["cards"]})
+        last = chat["conversation"]["messages"][-1]
+        self.assertEqual("knowledge_guidance", last["action"]["type"])
+        self.assertFalse(chat["conversation"]["network_used"])
 
     def test_source_default_data_root_is_independent_of_working_directory(self) -> None:
         expected = ROOT / "local-data" / "workspace"
@@ -93,6 +113,32 @@ class WorkspaceServiceTests(unittest.TestCase):
         restarted = WorkspaceService(self.data, startup_project=project)
         bootstrap = restarted.dispatch("system.bootstrap")
         self.assertEqual(str(project.resolve()), bootstrap["startup_project"])
+
+    def test_format_rpc_passes_reference_and_requirements_together(self) -> None:
+        project = self.work / "dual-authority-project"
+        reference = self.work / "course-template.docx"
+        requirements = self.work / "course-requirements.txt"
+        template = Document()
+        template.add_paragraph("1 正文")
+        template.save(reference)
+        requirements.write_text("上边距为2.5cm。", encoding="utf-8")
+
+        created = self.service.dispatch(
+            "format.create",
+            {
+                "document": str(self.paper),
+                "project_dir": str(project),
+                "source_kind": "reference",
+                "source_path": str(reference),
+                "requirements_path": str(requirements),
+                "export_pdf": False,
+            },
+        )
+
+        self.assertEqual("reference_plus_requirements", json.loads(
+            Path(created["session"]["rule_pack_path"]).read_text(encoding="utf-8")
+        )["source"]["type"])
+        self.assertTrue(Path(created["session"]["compilation_report"]).is_file())
 
     def test_research_rpc_preserves_prepare_approve_execute_boundary(self) -> None:
         project = self.work / "research-project"

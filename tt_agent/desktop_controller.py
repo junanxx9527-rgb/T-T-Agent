@@ -24,6 +24,7 @@ STATE_LABELS = {
     "ready": "可以执行",
     "running": "正在处理",
     "stage_review": "等待阶段复核",
+    "final_review": "等待最终视觉验收",
     "completed": "处理完成",
     "completed_with_pending_items": "完成，仍有待处理项",
     "completed_with_warnings": "完成，存在警告",
@@ -46,6 +47,8 @@ class DesktopSnapshot:
     final_pdf: str | None
     final_report: str | None
     template_preview: str | None
+    final_review_status: str
+    final_acceptance_report: str | None
 
 
 class DesktopController:
@@ -61,6 +64,7 @@ class DesktopController:
         *,
         source_kind: str,
         source_path: str | Path,
+        requirements_path: str | Path | None = None,
         export_pdf: bool = False,
         pdf_provider: str = "auto",
         memory_dir: str | Path = "local-data/rule-packs",
@@ -87,6 +91,14 @@ class DesktopController:
         }
         target_kind = "rules" if source_kind in {"template", "memory"} else source_kind
         source_args[f"{target_kind}_path"] = standard_path
+        if requirements_path is not None:
+            if target_kind != "reference":
+                raise ValueError("附加书面要求只能与参考 DOCX 一起使用")
+            source_args["requirements_path"] = self._require_file(
+                requirements_path,
+                SOURCE_EXTENSIONS["requirements"],
+                "书面格式要求",
+            )
         return self.agent.start(
             document_path,
             project,
@@ -138,6 +150,17 @@ class DesktopController:
     ) -> AgentSession:
         return self.agent.retry_pdf_export(project_dir, provider=provider)
 
+    def review_final_delivery(
+        self,
+        project_dir: str | Path,
+        accepted: bool,
+        *,
+        note: str | None = None,
+    ) -> AgentSession:
+        return self.agent.review_final_delivery(
+            project_dir, accepted=accepted, note=note
+        )
+
     def active_document(self, editor: str) -> ActiveDocument:
         return get_active_document(editor)
 
@@ -153,6 +176,8 @@ class DesktopController:
             return "requirements", str(source.get("path") or source.get("file") or "")
         if source_type == "reference_docx":
             return "reference", str(source.get("path") or source.get("file") or "")
+        if source_type == "reference_plus_requirements":
+            return "reference", str(source.get("reference_path") or "")
         if source_type == "catalog_template":
             return "template", str(source.get("catalog_template_id") or "")
         selected = str(source.get("selected_rules_path") or session.rule_pack_path)
@@ -183,6 +208,8 @@ class DesktopController:
             final_pdf=session.final_pdf,
             final_report=session.final_report,
             template_preview=session.template_preview,
+            final_review_status=session.final_review_status,
+            final_acceptance_report=session.final_acceptance_report,
         )
 
     @staticmethod

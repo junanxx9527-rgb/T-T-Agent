@@ -1,0 +1,4 @@
+interface:
+  display_name: "Complete Academic Delivery"
+  short_description: "Evidence-grounded writing and T-TAgent document acceptance"
+  default_prompt: "Use $complete-academic-delivery to produce an evidence-grounded academic document and pass T-TAgent format and render acceptance."

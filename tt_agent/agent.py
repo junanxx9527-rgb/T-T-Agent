@@ -10,6 +10,7 @@ from pathlib import Path
 from docx import Document
 
 from .agent_models import AgentQuestion, AgentSession, AgentStage, utc_now
+from .authority_merge import merge_reference_and_requirements
 from .docx_utils import document_content_fingerprint, document_text
 from .engine import DocxFormatEngine
 from .learner import learn_from_reference_docx
@@ -24,6 +25,7 @@ from .requirements import (
 )
 from .rules import load_rule_pack, save_rule_pack
 from .template_preview import generate_template_preview
+from .template_fidelity import compare_template_fidelity
 
 
 SESSION_FILE = "session.json"
@@ -64,11 +66,12 @@ class AcademicFormatAgent:
         source = Path(document).resolve()
         if not source.exists():
             raise FileNotFoundError(source)
-        provided_sources = sum(bool(item) for item in (rules_path, reference_path, requirements_path))
-        if provided_sources != 1:
+        if rules_path and (reference_path or requirements_path):
             raise ValueError(
-                "Provide exactly one of rules_path, reference_path, or requirements_path"
+                "rules_path cannot be combined with reference_path or requirements_path"
             )
+        if not any((rules_path, reference_path, requirements_path)):
+            raise ValueError("Provide rules_path, reference_path, requirements_path, or both reference and requirements")
         if pdf_provider not in {"auto", "word", "wps"}:
             raise ValueError("pdf_provider must be auto, word, or wps")
 
@@ -85,9 +88,26 @@ class AcademicFormatAgent:
         session_rules = rules_dir / "active-rule-pack.json"
         compilation_report_path: Path | None = None
         compilation: CompilationReport | None = None
+        reference: Path | None = None
         if rules_path:
             rules = load_rule_pack(rules_path)
             rules.source["selected_rules_path"] = str(Path(rules_path).resolve())
+        elif reference_path and requirements_path:
+            reference = Path(reference_path).resolve()
+            learned = learn_from_reference_docx(
+                reference,
+                pack_id=f"learned-{_slug(reference.stem)}",
+                name=f"从 {reference.name} 提取的规则",
+            )
+            learned.source["path"] = str(reference)
+            compiled, compilation = RequirementCompiler().compile(requirements_path)
+            rules, compilation = merge_reference_and_requirements(
+                learned,
+                compiled,
+                compilation,
+                reference_path=reference,
+            )
+            compilation_report_path = rules_dir / "authority-compilation-report.json"
         elif reference_path:
             reference = Path(reference_path).resolve()
             rules = learn_from_reference_docx(
@@ -102,31 +122,7 @@ class AcademicFormatAgent:
 
         report = self.engine.inspect(source, rules)
         counts = Counter(issue.category for issue in report.issues)
-        stages = [
-            AgentStage(
-                id=f"stage-{index + 1}-{category}",
-                label=STAGE_LABELS[category],
-                category=category,
-                issue_count=counts[category],
-            )
-            for index, category in enumerate(
-                (
-                    "page",
-                    "header_footer",
-                    "typography",
-                    "paragraph",
-                    "figure_layout",
-                    "table",
-                    "table_content",
-                    "table_geometry",
-                    "table_pagination",
-                    "equation_layout",
-                    "structure",
-                    "character",
-                )
-            )
-            if counts[category]
-        ]
+        stages = _stages_from_report(report)
         questions = self._build_questions(
             rules,
             rules.source,
@@ -162,6 +158,7 @@ class AcademicFormatAgent:
             compilation_report=(
                 str(compilation_report_path) if compilation_report_path else None
             ),
+            reference_document=(str(reference) if reference is not None else None),
         )
         session.add_event(
             "session_started",
@@ -186,7 +183,7 @@ class AcademicFormatAgent:
         final_document = Path(session.final_document)
         if not final_document.is_file():
             raise FileNotFoundError(f"最终 DOCX 不存在：{final_document}")
-        if not session.state.startswith("completed"):
+        if not (session.state.startswith("completed") or session.state == "final_review"):
             raise RuntimeError("项目尚未完成，不能导出最终 PDF。")
 
         pdf_path = final_document.with_suffix(".pdf")
@@ -219,6 +216,7 @@ class AcademicFormatAgent:
             raise
         session.export_pdf = True
         session.state = self._completed_state_from_final_report(session)
+        self._write_final_acceptance_report(session)
         session.add_event(
             "pdf_export_retried",
             output=str(pdf_path),
@@ -226,6 +224,46 @@ class AcademicFormatAgent:
             provider_label=result.provider_label,
             report=session.pdf_export_report,
         )
+        self.save(session)
+        return session
+
+    def review_final_delivery(
+        self,
+        project_dir: str | Path,
+        *,
+        accepted: bool,
+        note: str | None = None,
+    ) -> AgentSession:
+        """Record explicit visual acceptance of a reference-based delivery.
+
+        Deterministic checks can prove rule conformance, but not that Word/WPS
+        rendered a controlling template as intended.  Reference-based projects
+        therefore remain pending until a person reviews the generated artifact.
+        """
+        session = self.load(project_dir)
+        if not session.reference_document:
+            raise RuntimeError("该项目未使用参考模板，不需要最终模板视觉验收。")
+        if not session.final_document or not Path(session.final_document).is_file():
+            raise RuntimeError("尚未生成最终 DOCX，不能进行最终验收。")
+        blockers = self._final_delivery_blockers(session)
+        if accepted and blockers:
+            raise RuntimeError("仍存在阻塞项，不能接受最终交付：" + "；".join(blockers))
+        session.final_review_status = "accepted" if accepted else "rejected"
+        if accepted:
+            session.state = "completed"
+            action = "final_delivery_accepted"
+            remembered = LocalRuleMemory(session.memory_dir).remember(
+                load_rule_pack(session.rule_pack_path)
+            )
+            session.add_event(
+                "rule_pack_promoted_after_final_acceptance",
+                remembered_rule_pack=str(remembered),
+            )
+        else:
+            session.state = "needs_attention"
+            action = "final_delivery_rejected"
+        session.add_event(action, note=note or "")
+        self._write_final_acceptance_report(session, note=note)
         self.save(session)
         return session
 
@@ -243,6 +281,8 @@ class AcademicFormatAgent:
         else:
             normalized = _normalize_answer(value)
         question.answer = normalized
+        if question.kind in {"choice", "number"}:
+            self._replan_after_rule_resolution(session)
         session.add_event("question_answered", question_id=question_id, answer=normalized)
         session.state = "ready" if not session.pending_questions else "awaiting_input"
         if question.kind in {"choice", "number"} and not any(
@@ -253,9 +293,79 @@ class AcademicFormatAgent:
         self.save(session)
         return session
 
+    def _replan_after_rule_resolution(self, session: AgentSession) -> None:
+        if any(stage.attempt_count or stage.status != "pending" for stage in session.stages):
+            raise RuntimeError("Cannot change resolved format fields after stage execution has started")
+        rules = load_rule_pack(session.rule_pack_path)
+        report = self.engine.inspect(session.original_document, rules)
+        session.stages = _stages_from_report(report)
+        self._write_json(Path(session.project_dir) / "audit-initial.json", report.to_dict())
+        counts = Counter(issue.category for issue in report.issues)
+        existing = {item.id for item in session.questions}
+        format_categories = {
+            "page",
+            "header_footer",
+            "typography",
+            "paragraph",
+            "figure_layout",
+            "table",
+            "table_content",
+            "table_geometry",
+            "table_pagination",
+        }
+        if sum(counts[item] for item in format_categories) and "apply-formatting" not in existing:
+            session.questions.append(
+                AgentQuestion(
+                    id="apply-formatting",
+                    prompt="是否允许 Agent 在新副本中分阶段修复确定性格式问题？",
+                    reason="规则冲突解决后重新扫描发现了需要执行的格式修改。",
+                )
+            )
+        structure_count = sum(
+            issue.category == "structure" and issue.autofix for issue in report.issues
+        )
+        if structure_count and "apply-structure-changes" not in existing:
+            session.questions.append(
+                AgentQuestion(
+                    id="apply-structure-changes",
+                    prompt=f"是否允许 Agent 修复 {structure_count} 个现有图题、表题或公式编号？",
+                    reason="规则冲突解决后重新扫描发现了结构编号修改。",
+                )
+            )
+        equation_count = sum(
+            issue.category == "equation_layout" and issue.autofix
+            for issue in report.issues
+        )
+        if equation_count and "apply-equation-layout-changes" not in existing:
+            session.questions.append(
+                AgentQuestion(
+                    id="apply-equation-layout-changes",
+                    prompt=f"是否允许 Agent 修复 {equation_count} 个公式段落的布局？",
+                    reason="规则冲突解决后重新扫描发现了公式布局修改。",
+                )
+            )
+        if counts["character"] and "apply-character-changes" not in existing:
+            session.questions.append(
+                AgentQuestion(
+                    id="apply-character-changes",
+                    prompt="是否允许修改连续空格和中文标点前空格？",
+                    reason="该步骤会改变正文字符，必须单独授权。",
+                )
+            )
+        session.add_event(
+            "plan_refreshed_after_rule_resolution",
+            issue_count=report.issue_count,
+            stage_count=len(session.stages),
+        )
+
     def run(self, project_dir: str | Path) -> AgentSession:
         session = self.load(project_dir)
-        if session.state in {"completed", "completed_with_pending_items", "completed_with_warnings"}:
+        if session.state in {
+            "completed",
+            "completed_with_pending_items",
+            "completed_with_warnings",
+            "final_review",
+        }:
             return session
         if session.state == "cancelled":
             return session
@@ -377,6 +487,23 @@ class AcademicFormatAgent:
         self._write_json(report_path, final_report.to_dict())
         session.final_document = str(final_document)
         session.final_report = str(report_path)
+        fidelity_blockers = 0
+        if session.reference_document:
+            fidelity = compare_template_fidelity(
+                session.reference_document,
+                final_document,
+                allowed_difference_codes=_authorized_template_difference_codes(rules),
+            )
+            fidelity_path = final_dir / "template-fidelity.json"
+            self._write_json(fidelity_path, fidelity)
+            session.template_fidelity_report = str(fidelity_path)
+            fidelity_blockers = fidelity["summary"]["blocking_difference_count"]
+            session.add_event(
+                "template_fidelity_checked",
+                status=fidelity["status"],
+                blocking_difference_count=fidelity_blockers,
+                report=str(fidelity_path),
+            )
 
         pdf_failed = False
         if session.export_pdf:
@@ -410,24 +537,36 @@ class AcademicFormatAgent:
                     report=session.pdf_export_report,
                 )
 
-        remembered = LocalRuleMemory(session.memory_dir).remember(rules)
-        if final_report.issue_count:
+        remembered = None
+        if final_report.issue_count or fidelity_blockers:
             session.state = "completed_with_pending_items"
         elif pdf_failed:
             session.state = "completed_with_warnings"
+        elif session.reference_document:
+            session.final_review_status = "pending"
+            session.state = "final_review"
         else:
             session.state = "completed"
+        if not session.reference_document:
+            remembered = LocalRuleMemory(session.memory_dir).remember(rules)
+        self._write_final_acceptance_report(session)
         session.add_event(
             "run_completed",
             remaining_issue_count=final_report.issue_count,
-            remembered_rule_pack=str(remembered),
+            remembered_rule_pack=str(remembered) if remembered else None,
+            rule_promotion_deferred=bool(session.reference_document),
         )
         self.save(session)
         return session
 
     def run_next_stage(self, project_dir: str | Path) -> AgentSession:
         session = self.load(project_dir)
-        if session.state in {"completed", "completed_with_pending_items", "completed_with_warnings"}:
+        if session.state in {
+            "completed",
+            "completed_with_pending_items",
+            "completed_with_warnings",
+            "final_review",
+        }:
             return session
         if session.state == "cancelled":
             return session
@@ -887,12 +1026,70 @@ class AcademicFormatAgent:
         session.pdf_provider_used = None
         session.pdf_export_report = str(report_path)
 
+    def _final_delivery_blockers(self, session: AgentSession) -> list[str]:
+        blockers: list[str] = []
+        if session.final_report and Path(session.final_report).is_file():
+            report = json.loads(Path(session.final_report).read_text(encoding="utf-8"))
+            count = report.get("summary", {}).get("issue_count", 0)
+            if count:
+                blockers.append(f"最终规则审计仍有 {count} 项")
+        if session.template_fidelity_report and Path(session.template_fidelity_report).is_file():
+            report = json.loads(
+                Path(session.template_fidelity_report).read_text(encoding="utf-8")
+            )
+            count = report.get("summary", {}).get("blocking_difference_count", 0)
+            if count:
+                blockers.append(f"模板一致性仍有 {count} 个阻塞差异")
+        if session.export_pdf and not session.final_pdf:
+            blockers.append("请求的 PDF 尚未成功导出")
+        return blockers
+
+    def _write_final_acceptance_report(
+        self,
+        session: AgentSession,
+        *,
+        note: str | None = None,
+    ) -> Path | None:
+        if not session.final_document:
+            return None
+        path = Path(session.project_dir) / "final" / "acceptance.json"
+        blockers = self._final_delivery_blockers(session)
+        payload = {
+            "schema_version": "1.0",
+            "created_at": utc_now(),
+            "status": session.final_review_status,
+            "reference_based": bool(session.reference_document),
+            "deterministic_checks_passed": not any(
+                item.startswith("最终规则审计") for item in blockers
+            ),
+            "template_fidelity_checks_passed": not any(
+                item.startswith("模板一致性") for item in blockers
+            ),
+            "pdf_requested": session.export_pdf,
+            "pdf_available": bool(session.final_pdf),
+            "visual_review_required": bool(session.reference_document),
+            "visual_review_completed": session.final_review_status
+            in {"accepted", "rejected"},
+            "accepted": session.final_review_status == "accepted",
+            "blockers": blockers,
+            "final_document": session.final_document,
+            "final_document_sha256": _file_sha256(Path(session.final_document)),
+            "final_pdf": session.final_pdf,
+            "note": note or "",
+        }
+        self._write_json(path, payload)
+        session.final_acceptance_report = str(path)
+        return path
+
     @staticmethod
     def _completed_state_from_final_report(session: AgentSession) -> str:
         if session.final_report and Path(session.final_report).is_file():
             report = json.loads(Path(session.final_report).read_text(encoding="utf-8"))
             if report.get("summary", {}).get("issue_count", 0):
                 return "completed_with_pending_items"
+        if session.reference_document and session.final_review_status != "accepted":
+            session.final_review_status = "pending"
+            return "final_review"
         return "completed"
 
     def load(self, project_dir: str | Path) -> AgentSession:
@@ -958,6 +1155,10 @@ class AcademicFormatAgent:
             "final_report": session.final_report,
             "compilation_report": session.compilation_report,
             "template_preview": session.template_preview,
+            "reference_document": session.reference_document,
+            "template_fidelity_report": session.template_fidelity_report,
+            "final_acceptance_report": session.final_acceptance_report,
+            "final_review_status": session.final_review_status,
         }
 
     @staticmethod
@@ -1435,6 +1636,12 @@ def _field_label(field_name: str) -> str:
         "bottom_cm": "下边距",
         "left_cm": "左边距",
         "right_cm": "右边距",
+        "page_width_cm": "纸张宽度",
+        "page_height_cm": "纸张高度",
+        "top_margin_cm": "上边距",
+        "bottom_margin_cm": "下边距",
+        "left_margin_cm": "左边距",
+        "right_margin_cm": "右边距",
         "font_ascii": "西文字体",
         "font_east_asia": "中文字体",
         "font_size_pt": "字号",
@@ -1522,6 +1729,77 @@ def _value_label(field_name: str, value) -> str:
     if field_name == "numbering" and value == "chapter_decimal":
         return "按章编号（章.序号）"
     return str(value)
+
+
+def _authorized_template_difference_codes(rules) -> set[str]:
+    codes: set[str] = set()
+    page_mapping = {
+        "width_cm": "page_width_cm",
+        "height_cm": "page_height_cm",
+        "top_cm": "top_margin_cm",
+        "bottom_cm": "bottom_margin_cm",
+        "left_cm": "left_margin_cm",
+        "right_cm": "right_margin_cm",
+    }
+    paragraphs = {rule.id: rule for rule in rules.paragraphs}
+    for resolution in rules.source.get("user_resolutions", []):
+        scope = str(resolution.get("scope") or "")
+        field_name = str(resolution.get("field") or "")
+        if scope == "page" and field_name in page_mapping:
+            codes.add(f"section.{page_mapping[field_name]}")
+        elif scope.startswith("section:"):
+            codes.add(f"section.{field_name}")
+        elif scope in paragraphs and "cover" in paragraphs[scope].selector.region_names:
+            codes.add(f"cover.{field_name}")
+    return codes
+
+
+def _stages_from_report(report) -> list[AgentStage]:
+    """Build the deterministic execution plan from the latest inspection.
+
+    This must be shared by initial project creation and conflict-resolution
+    replanning.  Otherwise a field that was deliberately left unresolved at
+    startup can be confirmed later without ever receiving an execution stage.
+    """
+    counts = Counter(issue.category for issue in report.issues)
+    labels = {
+        "page": "页面设置",
+        "header_footer": "页眉页脚",
+        "typography": "字体与字号",
+        "paragraph": "段落与行距",
+        "figure_layout": "图片与图题布局",
+        "table": "表格样式",
+        "table_content": "表格内容格式",
+        "table_geometry": "表格尺寸与边距",
+        "table_pagination": "表格跨页控制",
+        "equation_layout": "公式布局",
+        "structure": "图表公式编号",
+        "character": "字符与标点",
+    }
+    category_order = [
+        "page",
+        "header_footer",
+        "typography",
+        "paragraph",
+        "figure_layout",
+        "table",
+        "table_content",
+        "table_geometry",
+        "table_pagination",
+        "equation_layout",
+        "structure",
+        "character",
+    ]
+    return [
+        AgentStage(
+            id=f"stage-{index:02d}-{category}",
+            label=labels[category],
+            category=category,
+            issue_count=counts[category],
+        )
+        for index, category in enumerate(category_order, start=1)
+        if counts[category]
+    ]
 
 
 def _blocking_issue_count(category: str, issues: list) -> int:

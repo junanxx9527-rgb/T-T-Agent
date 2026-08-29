@@ -86,6 +86,10 @@ class AgentSession:
     final_report: str | None = None
     compilation_report: str | None = None
     template_preview: str | None = None
+    reference_document: str | None = None
+    template_fidelity_report: str | None = None
+    final_acceptance_report: str | None = None
+    final_review_status: str = "not_required"
     created_at: str = field(default_factory=utc_now)
     updated_at: str = field(default_factory=utc_now)
 

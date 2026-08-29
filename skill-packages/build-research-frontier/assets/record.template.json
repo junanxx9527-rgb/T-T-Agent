@@ -1,0 +1,19 @@
+{
+  "record_id": "paper-example-001",
+  "record_type": "paper",
+  "title": "",
+  "canonical_url": "",
+  "source_name": "",
+  "publication_date": null,
+  "discovered_at": "YYYY-MM-DDTHH:MM:SSZ",
+  "last_checked_at": "YYYY-MM-DDTHH:MM:SSZ",
+  "evidence_tier": 1,
+  "review_depth": "metadata_only",
+  "frontier_roles": ["recent_core"],
+  "access_status": "metadata_only",
+  "license_status": "unknown",
+  "summary": "",
+  "evidence_refs": [],
+  "limitations": [],
+  "provenance": ""
+}

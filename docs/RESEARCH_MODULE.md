@@ -75,13 +75,16 @@ API 密钥只从环境变量读取，不写入 `research-session.json`、报告�
 
 ## 本地全文与证据候选
 
-用户可把有权访问的 PDF 或 DOCX 显式加入研究项目。该动作只读取本地文件，不执行网络请求，
+用户可把有权访问的 PDF、DOCX 或 EPUB 显式加入研究项目。该动作只读取本地文件，不执行网络请求，
 也不修改源文件：
 
 ```powershell
 python -m tt_agent research add-document paper.pdf `
   --project output/my-research `
   --work-id doi:10.1000/example
+
+python -m tt_agent research add-document methods.epub `
+  --project output/my-research
 
 python -m tt_agent research reading-status --project output/my-research
 python -m tt_agent research search-evidence "该方法如何提高逻辑保真度" `
@@ -91,7 +94,8 @@ python -m tt_agent research search-evidence "该方法如何提高逻辑保真�
 
 阅读库位于 `reading/`。`library.json` 保存来源路径、来源 SHA-256、块文件 SHA-256、页数、
 字符数和提取警告；实际提取文本保存在项目内的 `documents/<document-id>/chunks.json`，属于
-论文内容，应按私有学术材料保护。每个片段有稳定证据 ID、页码或 DOCX 段落/表格行定位，以及
+论文内容，应按私有学术材料保护。每个片段有稳定证据 ID、PDF 页码、DOCX 段落/表格行或
+EPUB 书脊顺序与内部文件定位，以及
 独立文本 SHA-256。块文件被移动、越出项目或篡改时，检索会在读取证据前拒绝。
 
 `search-evidence` 使用本地 BM25 风格词项检索，不调用模型、不联网。结果写入
@@ -101,6 +105,9 @@ python -m tt_agent research search-evidence "该方法如何提高逻辑保真�
 PDF 目前通过 `pypdf` 提取文本并保留 1 起始页码。扫描页没有文字层时会拒绝静默导入；部分
 页面为空时会写入警告。图片、公式、复杂表格和版面语义不保证完整，关键证据必须对照渲染页。
 DOCX 当前提取正文段落和表格行；页码、绘图、脚注、修订和公式布局仍需打开原文核对。
+EPUB 按容器、OPF manifest 和 spine 顺序离线提取 XHTML/HTML；加密或 DRM 保护的阅读内容
+会被拒绝且不会尝试绕过。EPUB 定位不是稳定的纸书页码，图片、公式、表格、脚注与 CSS 布局
+仍需在原阅读器中核对；需要精确页码引用时优先使用对应的可搜索 PDF 版本。
 
 ## 证据约束的模型综述
 

@@ -1,6 +1,6 @@
 [project]
 name = "tt-agent"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local-first academic DOCX format inspection and repair engine"
 requires-python = ">=3.11"
 dependencies = [
@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["reportlab>=4.0,<5"]
+test = ["pytest>=8,<9", "reportlab>=4.0,<5", "PyYAML>=6,<7"]
 package = ["pyinstaller>=6.0,<7"]
 
 [project.scripts]
@@ -23,6 +23,11 @@ include = ["tt_agent*"]
 
 [tool.setuptools.package-data]
 tt_agent = [
+    "academic_knowledge_data/*.json",
+    "academic_knowledge_data/*.jsonl",
+    "academic_knowledge_data/cards/*.jsonl",
+    "academic_knowledge_data/evals/*.json",
+    "academic_knowledge_data/evals/*.jsonl",
     "template_data/*.json",
     "template_data/rules/*.json",
     "template_data/domestic/*.json",

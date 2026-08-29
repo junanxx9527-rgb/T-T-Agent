@@ -50,63 +50,115 @@ def learn_from_reference_docx(
     """Extract representative style rules from a known-good reference DOCX."""
     source = Path(path)
     document = Document(source)
-    first_section = document.sections[0]
+    section_values = [
+        {
+            "width_cm": centimeters(section.page_width),
+            "height_cm": centimeters(section.page_height),
+            "top_cm": centimeters(section.top_margin),
+            "bottom_cm": centimeters(section.bottom_margin),
+            "left_cm": centimeters(section.left_margin),
+            "right_cm": centimeters(section.right_margin),
+        }
+        for section in document.sections
+    ]
     page = PageRule(
-        width_cm=centimeters(first_section.page_width),
-        height_cm=centimeters(first_section.page_height),
-        top_cm=centimeters(first_section.top_margin),
-        bottom_cm=centimeters(first_section.bottom_margin),
-        left_cm=centimeters(first_section.left_margin),
-        right_cm=centimeters(first_section.right_margin),
+        width_cm=_common_numeric_value([item["width_cm"] for item in section_values], 0.02),
+        height_cm=_common_numeric_value([item["height_cm"] for item in section_values], 0.02),
+        top_cm=_common_numeric_value([item["top_cm"] for item in section_values], 0.02),
+        bottom_cm=_common_numeric_value([item["bottom_cm"] for item in section_values], 0.02),
+        left_cm=_common_numeric_value([item["left_cm"] for item in section_values], 0.02),
+        right_cm=_common_numeric_value([item["right_cm"] for item in section_values], 0.02),
     )
     paragraph_rules = []
     used_ids: set[str] = set()
-    style_order = list(DEFAULT_STYLE_NAMES)
-    style_order.extend(
-        paragraph.style.name
-        for paragraph in document.paragraphs
-        if paragraph.style.name not in style_order
-    )
-    for style_name in style_order:
-        paragraph = next(
-            (
-                item
-                for item in document.paragraphs
-                if item.style.name == style_name and item.text.strip()
-            ),
-            None,
-        )
-        if paragraph is None:
-            continue
-        run = next((item for item in paragraph.runs if item.text.strip()), None)
-        if run is None:
-            continue
-        rule_id = _unique_rule_id(style_name, used_ids)
-        used_ids.add(rule_id)
-        line_spacing = effective_paragraph_value(paragraph, "line_spacing")
-        paragraph_rules.append(
-            ParagraphRule(
-                id=rule_id,
-                label=style_name,
-                selector=ParagraphSelector(style_names=[style_name]),
-                font_ascii=effective_font_name(run),
-                font_east_asia=effective_font_name(run, east_asia=True),
-                font_size_pt=points(effective_run_value(run, "size")),
-                font_color_hex=_explicit_color(effective_font_color_hex(run)),
-                bold=effective_run_value(run, "bold"),
-                italic=effective_run_value(run, "italic"),
-                alignment=alignment_name(effective_paragraph_value(paragraph, "alignment")),
-                line_spacing=line_spacing if isinstance(line_spacing, float) else None,
-                space_before_pt=points(effective_paragraph_value(paragraph, "space_before")),
-                space_after_pt=points(effective_paragraph_value(paragraph, "space_after")),
-                first_line_indent_chars=_first_line_indent_chars(paragraph),
-                paragraph_borders=has_visible_paragraph_borders(paragraph),
-                keep_with_next=effective_paragraph_value(paragraph, "keep_with_next"),
-                keep_together=effective_paragraph_value(paragraph, "keep_together"),
-                widow_control=effective_paragraph_value(paragraph, "widow_control"),
-                page_break_before=effective_paragraph_value(paragraph, "page_break_before"),
+    section_numbers = _paragraph_section_numbers(document)
+    region_names = _paragraph_regions(document, section_numbers)
+    region_order = list(dict.fromkeys(region_names))
+    for region_name in region_order:
+        for section_number in range(1, len(document.sections) + 1):
+            in_section = [
+                paragraph
+                for paragraph, owner, region in zip(
+                    document.paragraphs, section_numbers, region_names
+                )
+                if owner == section_number and region == region_name
+            ]
+            if not in_section:
+                continue
+            style_order = list(DEFAULT_STYLE_NAMES)
+            style_order.extend(
+                paragraph.style.name
+                for paragraph in in_section
+                if paragraph.style.name not in style_order
             )
-        )
+            for style_name in style_order:
+                paragraph = next(
+                    (
+                        item
+                        for item in in_section
+                        if item.style.name == style_name and item.text.strip()
+                    ),
+                    None,
+                )
+                if paragraph is None:
+                    continue
+                run = next((item for item in paragraph.runs if item.text.strip()), None)
+                if run is None:
+                    continue
+                rule_name = (
+                    style_name
+                    if len(document.sections) == 1 and region_order == ["body"]
+                    else f"{region_name}-section-{section_number}-{style_name}"
+                )
+                rule_id = _unique_rule_id(rule_name, used_ids)
+                used_ids.add(rule_id)
+                line_spacing = effective_paragraph_value(paragraph, "line_spacing")
+                paragraph_rules.append(
+                    ParagraphRule(
+                        id=rule_id,
+                        label=f"{region_name} / 第 {section_number} 节 / {style_name}",
+                        selector=ParagraphSelector(
+                            style_names=[style_name],
+                            section_numbers=[section_number],
+                            region_names=[region_name],
+                        ),
+                        font_ascii=effective_font_name(run),
+                        font_east_asia=effective_font_name(run, east_asia=True),
+                        font_size_pt=points(effective_run_value(run, "size")),
+                        font_color_hex=_explicit_color(effective_font_color_hex(run)),
+                        bold=effective_run_value(run, "bold"),
+                        italic=effective_run_value(run, "italic"),
+                        alignment=alignment_name(
+                            effective_paragraph_value(paragraph, "alignment")
+                        ),
+                        line_spacing=(
+                            line_spacing if isinstance(line_spacing, float) else None
+                        ),
+                        space_before_pt=points(
+                            effective_paragraph_value(paragraph, "space_before")
+                        ),
+                        space_after_pt=points(
+                            effective_paragraph_value(paragraph, "space_after")
+                        ),
+                        left_indent_pt=points(
+                            effective_paragraph_value(paragraph, "left_indent")
+                        ),
+                        first_line_indent_chars=_first_line_indent_chars(paragraph),
+                        paragraph_borders=has_visible_paragraph_borders(paragraph),
+                        keep_with_next=effective_paragraph_value(
+                            paragraph, "keep_with_next"
+                        ),
+                        keep_together=effective_paragraph_value(
+                            paragraph, "keep_together"
+                        ),
+                        widow_control=effective_paragraph_value(
+                            paragraph, "widow_control"
+                        ),
+                        page_break_before=effective_paragraph_value(
+                            paragraph, "page_break_before"
+                        ),
+                    )
+                )
     section_rules = []
     for index, section in enumerate(document.sections, start=1):
         fields = detect_page_number_fields(section)
@@ -119,6 +171,12 @@ def learn_from_reference_docx(
                 id=f"section-{index}",
                 label=f"第 {index} 节页眉页脚",
                 selector=SectionSelector(section_numbers=[index]),
+                page_width_cm=section_values[index - 1]["width_cm"],
+                page_height_cm=section_values[index - 1]["height_cm"],
+                top_margin_cm=section_values[index - 1]["top_cm"],
+                bottom_margin_cm=section_values[index - 1]["bottom_cm"],
+                left_margin_cm=section_values[index - 1]["left_cm"],
+                right_margin_cm=section_values[index - 1]["right_cm"],
                 header_distance_cm=centimeters(section.header_distance),
                 footer_distance_cm=centimeters(section.footer_distance),
                 different_first_page=section.different_first_page_header_footer,
@@ -198,6 +256,18 @@ def _first_line_indent_chars(paragraph: Any) -> float | None:
     from .engine import DocxFormatEngine
 
     return DocxFormatEngine._first_line_indent_chars(paragraph)
+
+
+def _paragraph_section_numbers(document: Any) -> list[int]:
+    from .engine import DocxFormatEngine
+
+    return DocxFormatEngine._paragraph_section_numbers(document)
+
+
+def _paragraph_regions(document: Any, section_numbers: list[int]) -> list[str]:
+    from .engine import DocxFormatEngine
+
+    return DocxFormatEngine._paragraph_regions(document, section_numbers)
 
 
 def _explicit_color(value: str) -> str | None:
