@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文**
 
+[直接对照三种检查结果](https://junanxx9527-rgb.github.io/T-T-Agent/#zh) · [Skills.sh](https://www.skills.sh/junanxx9527-rgb/t-t-agent/tt-docx-audit)
+
 **0.2.1 · Python 3.11+ · 本地 DOCX 格式检查**
 
 [下载本地 DOCX 工具包](https://github.com/junanxx9527-rgb/T-T-Agent/releases/download/v0.2.1/tt-agent-docx-0.2.1.zip) · [使用自己的文档](QUICKSTART.md) · [版本与校验值](https://github.com/junanxx9527-rgb/T-T-Agent/releases/tag/v0.2.1) · [反馈](https://github.com/junanxx9527-rgb/T-T-Agent/issues/new)
@@ -13,6 +15,14 @@
 从参考文档学习规则，检查论文，另存修复副本，再按同一规则复检。每一步都有可检查的输出。
 
 [在 Google Colab 打开](https://colab.research.google.com/github/junanxx9527-rgb/T-T-Agent/blob/main/examples/docx-audit.ipynb) · [在 GitHub 查看示例与实测输出](examples/docx-audit.ipynb)
+
+## 安装 DOCX 检查技能
+
+技能负责引导本地检查。上面的 DOCX 工具包需单独下载，实际稿件请使用已核对的规则包。
+
+```bash
+npx skills add junanxx9527-rgb/T-T-Agent --skill tt-docx-audit --project
+```
 
 ## 用自带文档走一遍
 

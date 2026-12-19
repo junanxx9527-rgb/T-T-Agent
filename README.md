@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
+[Compare sample reports](https://junanxx9527-rgb.github.io/T-T-Agent/#en) · [Skills.sh](https://www.skills.sh/junanxx9527-rgb/t-t-agent/tt-docx-audit)
+
 **0.2.1 · Python 3.11+ · Local DOCX workflow**
 
 [Download the DOCX kit](https://github.com/junanxx9527-rgb/T-T-Agent/releases/download/v0.2.1/tt-agent-docx-0.2.1.zip) · [Check your own file](QUICKSTART.md) · [Release and checksum](https://github.com/junanxx9527-rgb/T-T-Agent/releases/tag/v0.2.1) · [Feedback](https://github.com/junanxx9527-rgb/T-T-Agent/issues/new)
@@ -13,6 +15,14 @@ Open `report.html` in the new output folder to compare findings. For your own do
 A thesis office sends a template. A student sends a draft. T-T Agent can extract formatting rules, report where the draft diverges and write a corrected copy with an audit trail.
 
 [Open in Google Colab](https://colab.research.google.com/github/junanxx9527-rgb/T-T-Agent/blob/main/examples/docx-audit.ipynb) · [Read the notebook and saved results on GitHub](examples/docx-audit.ipynb)
+
+## Install the DOCX audit skill
+
+This skill guides a local audit. Download the DOCX kit separately and use an approved rule pack for your own draft.
+
+```bash
+npx skills add junanxx9527-rgb/T-T-Agent --skill tt-docx-audit --project
+```
 
 ## Reproduce the bundled example
 
