@@ -1,18 +1,46 @@
 # T-T Agent
 
-研究方向前沿能力的入口见 [研究方向前沿 Skill](docs/RESEARCH_FRONTIER_SKILL.md)。它接受一个研究方向，在精确查询预览获批后检索公开前沿资料，并把论文、数据、实验、矛盾证据和候选空白沉淀到本地方向知识库。
+**English** · [简体中文](README.zh-CN.md)
 
-从原始要求、证据、写作到最终 DOCX 验收的升级说明见
-[完整学术交付升级](docs/ACADEMIC_DELIVERY_UPGRADE.md)；项目 Skill 入口为
-`.agents/skills/complete-academic-delivery/`。
+**0.2.0 · Python 3.11+ · Local DOCX workflow**
 
-项目不以格式工具为终点。模型可替换的学术工作内核、导师方法沉淀、研究/证据/写作/格式
-分层和长期验收边界见 [T-T Academic Core 长期愿景](docs/ACADEMIC_CORE_VISION.md)。Codex 是
-首选控制器之一，不是唯一运行条件。
+A thesis office sends a template. A student sends a draft. T-T Agent can extract formatting rules, report where the draft diverges and write a corrected copy with an audit trail.
 
-T-T Agent is a local-first academic document compliance engine. The first MVP
-focuses on deterministic DOCX inspection and repair, with reusable, versioned
-format rule packs.
+## Reproduce the bundled example
+
+Use a fresh virtual environment. Run each line individually. The first inspection intentionally exits with code 1 when it finds issues.
+
+```bash
+git clone https://github.com/junanxx9527-rgb/T-T-Agent.git
+cd T-T-Agent
+python -m pip install -e .
+python examples/create_demo.py
+python -m tt_agent inspect outputs/demo/paper-with-errors.docx --rules examples/rules/basic-thesis.json --report outputs/demo/audit.json
+python -m tt_agent fix outputs/demo/paper-with-errors.docx --rules examples/rules/basic-thesis.json --output outputs/demo/paper-fixed.docx --report outputs/demo/fix-report.json --fix-characters
+python -m tt_agent inspect outputs/demo/paper-fixed.docx --rules examples/rules/basic-thesis.json --report outputs/demo/recheck.json
+```
+
+| Input | Findings with `basic-thesis.json` |
+| --- | ---: |
+| Generated paper with deliberate errors | 36 |
+| Rechecked copy after repair | 0 |
+
+These counts describe the bundled example only. Test your own template on a copy and check the rendered pages. A clean formatting report cannot establish research quality or journal acceptance.
+
+## Standalone research skill
+
+[View the research skill on Skills.sh](https://www.skills.sh/junanxx9527-rgb/t-t-agent/build-research-frontier)
+
+For an evidence map, run these in a **separate project** with Node.js, Git and Python. The standalone skill covers research planning. DOCX repair requires the full checkout above.
+
+```bash
+npx skills add junanxx9527-rgb/T-T-Agent --skill build-research-frontier --agent codex --project --copy
+python .agents/skills/build-research-frontier/scripts/frontier_lab.py init --root local-data/academic-directions --direction "document layout analysis" --direction-id layout
+```
+
+Review `local-data/academic-directions/layout/query-preview.json` before approving any search. The controller creates a local preview and makes no network request.
+
+[Research frontier](docs/RESEARCH_FRONTIER_SKILL.md) · [Academic delivery](docs/ACADEMIC_DELIVERY_UPGRADE.md) · [Workspace](docs/WEB_WORKSPACE.md)
 
 ## Current capabilities
 
@@ -72,7 +100,7 @@ adapters over the same inspection and repair APIs.
 
 ## Windows Agent workspace
 
-On this machine, double-click `启动-T-T-Agent.cmd`, or run:
+After installing the dependencies in `.venv`, double-click `启动-T-T-Agent.cmd`, or run:
 
 ```powershell
 .\.venv\Scripts\python.exe -m tt_agent workspace
@@ -238,8 +266,8 @@ python -m tt_agent benchmark benchmarks/format-mvp-development.json `
   --output output/benchmarks/my-development-run
 ```
 
-Its stable report is
-[`output/benchmarks/format-mvp-development-current/report.md`](output/benchmarks/format-mvp-development-current/report.md).
+The local report path is
+`output/benchmarks/format-mvp-development-current/report.md`.
 The first domestic profiles have a separate generated regression manifest at
 `benchmarks/domestic-template-development.json`.
 This corpus is explicitly marked `development_fixture`; it cannot support claims
@@ -506,8 +534,7 @@ paper-content upload are not enabled.
 
 ## Quick start
 
-Use the bundled Python runtime or any Python 3.11+ environment with
-`python-docx` installed.
+Use Python 3.11+ with `python -m pip install -e .` from the checkout.
 
 ```powershell
 python -m tt_agent --help
@@ -611,3 +638,7 @@ inline-picture geometry, table content/geometry, and inline OMML equation center
 Chinese-numeral chapter parsing, caption movement or generation, block `oMathPara` layout,
 whole-table keep-together, PAGE-field insertion/movement, other fields, cross-references,
 reference styles, OCR, and Word/WPS in-editor sidebars remain outside this MVP.
+
+---
+
+No standard license is declared here. Please contact the maintainer before redistribution or commercial use.
