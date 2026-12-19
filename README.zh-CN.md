@@ -2,7 +2,13 @@
 
 [English](README.md) · **简体中文**
 
-**0.2.0 · Python 3.11+ · 本地 DOCX 格式检查**
+**0.2.1 · Python 3.11+ · 本地 DOCX 格式检查**
+
+[下载本地 DOCX 工具包](https://github.com/junanxx9527-rgb/T-T-Agent/releases/download/v0.2.1/tt-agent-docx-0.2.1.zip) · [使用自己的文档](QUICKSTART.md) · [版本与校验值](https://github.com/junanxx9527-rgb/T-T-Agent/releases/tag/v0.2.1) · [反馈](https://github.com/junanxx9527-rgb/T-T-Agent/issues/new)
+
+在解压目录运行 `python -m pip install -r requirements-docx.txt` 安装依赖，再运行 `python quickstart.py`。已安装 uv 的用户也可直接运行 `uv run quickstart.py`。该流程只用生成的样例，不需要 Word 或模型密钥。
+
+打开输出目录的 `report.html` 对照修复前后的实际问题。用自己的文件时默认只检查，需指定规则包，明确加上 `--repair-copy` 才会另存修复副本。报告可能含原文片段，请留在本地。
 
 从参考文档学习规则，检查论文，另存修复副本，再按同一规则复检。每一步都有可检查的输出。
 

@@ -1,6 +1,6 @@
 [project]
 name = "tt-agent"
-version = "0.2.0"
+version = "0.2.1"
 description = "Local-first academic DOCX format inspection and repair engine"
 requires-python = ">=3.11"
 dependencies = [

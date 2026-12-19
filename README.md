@@ -2,7 +2,13 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-**0.2.0 · Python 3.11+ · Local DOCX workflow**
+**0.2.1 · Python 3.11+ · Local DOCX workflow**
+
+[Download the DOCX kit](https://github.com/junanxx9527-rgb/T-T-Agent/releases/download/v0.2.1/tt-agent-docx-0.2.1.zip) · [Check your own file](QUICKSTART.md) · [Release and checksum](https://github.com/junanxx9527-rgb/T-T-Agent/releases/tag/v0.2.1) · [Feedback](https://github.com/junanxx9527-rgb/T-T-Agent/issues/new)
+
+In the extracted folder run `python -m pip install -r requirements-docx.txt` and then `python quickstart.py`. With uv, just run `uv run quickstart.py`. The sample requires neither Word nor a model key.
+
+Open `report.html` in the new output folder to compare findings. For your own document, supply a rule pack. Inspection is the default and `--repair-copy` opts into a separate repaired file. Keep reports private because they can contain document excerpts.
 
 A thesis office sends a template. A student sends a draft. T-T Agent can extract formatting rules, report where the draft diverges and write a corrected copy with an audit trail.
 
