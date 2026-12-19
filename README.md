@@ -6,6 +6,8 @@
 
 A thesis office sends a template. A student sends a draft. T-T Agent can extract formatting rules, report where the draft diverges and write a corrected copy with an audit trail.
 
+[Open in Google Colab](https://colab.research.google.com/github/junanxx9527-rgb/T-T-Agent/blob/main/examples/docx-audit.ipynb) · [Read the notebook and saved results on GitHub](examples/docx-audit.ipynb)
+
 ## Reproduce the bundled example
 
 Use a fresh virtual environment. Run each line individually. The first inspection intentionally exits with code 1 when it finds issues.

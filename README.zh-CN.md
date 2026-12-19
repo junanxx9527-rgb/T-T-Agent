@@ -6,6 +6,8 @@
 
 从参考文档学习规则，检查论文，另存修复副本，再按同一规则复检。每一步都有可检查的输出。
 
+[在 Google Colab 打开](https://colab.research.google.com/github/junanxx9527-rgb/T-T-Agent/blob/main/examples/docx-audit.ipynb) · [在 GitHub 查看示例与实测输出](examples/docx-audit.ipynb)
+
 ## 用自带文档走一遍
 
 在新虚拟环境中逐行执行。第一次检查发现问题时退出码为 1，可以继续执行修复。
